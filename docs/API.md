@@ -1,0 +1,61 @@
+# IPC API
+
+All DTOs are defined in Rust (`crates/portlens-core`) and exported to TypeScript in
+`src/types/generated` with `npm run bindings`. Field names are camelCase on the wire.
+Timestamps are UTC Unix milliseconds.
+
+Every command returns `Result<T, AppError>`:
+
+```ts
+type AppError = { code: ErrorCode; message: string; detail?: string };
+```
+
+## Commands
+
+Each command is declared in `src-tauri/build.rs` and granted in
+`src-tauri/capabilities/default.json`. Anything else is denied by Tauri.
+
+| Command              | Args                        | Returns         | Notes                                             |
+| -------------------- | --------------------------- | --------------- | ------------------------------------------------- |
+| `get_app_status`     | none                        | `AppStatus`     | Version, DB status, privileges, module states     |
+| `get_system_info`    | none                        | `SystemInfo`    | OS, hardware, computer name, boot time, elevation |
+| `get_system_metrics` | none                        | `SystemMetrics` | Latest scheduler sample (samples once if none)    |
+| `get_settings`       | none                        | `AppSettings`   |                                                   |
+| `update_settings`    | `{ settings: AppSettings }` | `AppSettings`   | Unknown fields rejected; ranges validated in Rust |
+
+## Events (Rust to UI)
+
+| Event                             | Payload         | When                              |
+| --------------------------------- | --------------- | --------------------------------- |
+| `portlens://system-metrics`       | `SystemMetrics` | Every `metricsRefreshSecs`        |
+| `portlens://system-metrics-error` | `AppError`      | First failure of a failure streak |
+| `portlens://settings-changed`     | `AppSettings`   | After `update_settings` succeeds  |
+
+## Error codes
+
+| Code        | Meaning                          |
+| ----------- | -------------------------------- |
+| PL-NET-001  | Network table unavailable        |
+| PL-NET-002  | Connection metadata incomplete   |
+| PL-PROC-001 | Process access denied            |
+| PL-PROC-002 | Process exited during inspection |
+| PL-PRIV-001 | Privacy metadata unavailable     |
+| PL-FW-001   | Firewall access denied           |
+| PL-FW-002   | Firewall rule creation failed    |
+| PL-DB-001   | Database unavailable             |
+| PL-DB-002   | Database migration failed        |
+| PL-ETW-001  | ETW provider unavailable         |
+| PL-SYS-001  | Unsupported Windows environment  |
+| PL-SYS-002  | A system query failed            |
+| PL-VAL-001  | Invalid input                    |
+| PL-APP-001  | Internal error                   |
+
+Codes are stable: never renumber, only add.
+
+## Adding a command
+
+1. Define request/response DTOs in `portlens-core` with `#[derive(TS)] #[ts(export)]`.
+2. Implement logic in an engine; platform calls go behind a port trait.
+3. Add an `async` command in `src-tauri/src/commands/`, using `blocking(...)` for system/DB work.
+4. Register it in `generate_handler!`, list it in `build.rs`, grant `allow-<name>` in the capability.
+5. `npm run bindings`, then add a typed wrapper in `src/lib/ipc.ts`.

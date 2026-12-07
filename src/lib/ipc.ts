@@ -1,0 +1,89 @@
+/**
+ * The only module allowed to talk to the Rust backend (enforced by ESLint).
+ * Every command and event is typed with the DTOs generated from Rust (src/types/generated).
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+import type { AppError } from "../types/generated/AppError";
+import type { AppSettings } from "../types/generated/AppSettings";
+import type { AppStatus } from "../types/generated/AppStatus";
+import type { ErrorCode } from "../types/generated/ErrorCode";
+import type { SystemInfo } from "../types/generated/SystemInfo";
+import type { SystemMetrics } from "../types/generated/SystemMetrics";
+
+export const EVENTS = {
+  systemMetrics: "portlens://system-metrics",
+  systemMetricsError: "portlens://system-metrics-error",
+  settingsChanged: "portlens://settings-changed",
+} as const;
+
+const KNOWN_CODES: ReadonlySet<string> = new Set<ErrorCode>([
+  "PL-NET-001",
+  "PL-NET-002",
+  "PL-PROC-001",
+  "PL-PROC-002",
+  "PL-PRIV-001",
+  "PL-FW-001",
+  "PL-FW-002",
+  "PL-DB-001",
+  "PL-DB-002",
+  "PL-ETW-001",
+  "PL-SYS-001",
+  "PL-SYS-002",
+  "PL-VAL-001",
+  "PL-APP-001",
+]);
+
+export function isAppError(value: unknown): value is AppError {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.code === "string" && KNOWN_CODES.has(v.code) && typeof v.message === "string";
+}
+
+/** Normalizes anything thrown by `invoke` (or the runtime) into an `AppError`. */
+export function toAppError(value: unknown): AppError {
+  if (isAppError(value)) return value;
+  const detail = value instanceof Error ? value.message : typeof value === "string" ? value : "";
+  const err: AppError = { code: "PL-APP-001", message: "Unexpected error" };
+  return detail ? { ...err, detail } : err;
+}
+
+/** True inside the PortLens desktop shell; false in a plain browser (e.g. `npm run dev`). */
+export function isDesktopRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+const NOT_DESKTOP: AppError = {
+  code: "PL-SYS-001",
+  message: "This view needs the PortLens desktop app",
+  detail: "The UI is running in a plain browser, where Windows data is not available.",
+};
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isDesktopRuntime()) throw NOT_DESKTOP;
+  try {
+    return await invoke<T>(command, args);
+  } catch (e) {
+    throw toAppError(e);
+  }
+}
+
+export const commands = {
+  getAppStatus: () => call<AppStatus>("get_app_status"),
+  getSystemInfo: () => call<SystemInfo>("get_system_info"),
+  getSystemMetrics: () => call<SystemMetrics>("get_system_metrics"),
+  getSettings: () => call<AppSettings>("get_settings"),
+  updateSettings: (settings: AppSettings) => call<AppSettings>("update_settings", { settings }),
+};
+
+async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
+  if (!isDesktopRuntime()) return () => {};
+  return listen<T>(event, (e) => handler(e.payload));
+}
+
+export const events = {
+  onSystemMetrics: (h: (m: SystemMetrics) => void) => on(EVENTS.systemMetrics, h),
+  onSystemMetricsError: (h: (e: AppError) => void) => on(EVENTS.systemMetricsError, h),
+  onSettingsChanged: (h: (s: AppSettings) => void) => on(EVENTS.settingsChanged, h),
+};

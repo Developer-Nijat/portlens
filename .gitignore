@@ -1,0 +1,17 @@
+node_modules/
+dist/
+target/
+*.log
+.vite/
+coverage/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.local
+# local SQLite files created during manual testing
+*.db
+*.db-wal
+*.db-shm
+# Tauri-generated schemas (rebuilt on every build)
+src-tauri/gen/

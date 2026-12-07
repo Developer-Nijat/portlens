@@ -1,0 +1,17 @@
+[package]
+name = "portlens-core"
+description = "PortLens domain models, DTOs, error codes and platform port traits (no OS dependencies)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[lints]
+workspace = true

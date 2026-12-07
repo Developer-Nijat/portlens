@@ -1,0 +1,60 @@
+//! PortLens application layer: Tauri setup, typed IPC commands and background scheduling.
+//!
+//! Layering (see docs/ARCHITECTURE.md):
+//!   React UI -> (typed Tauri commands/events) -> this crate -> engines -> platform / storage
+
+mod commands;
+mod events;
+mod logging;
+mod scheduler;
+mod state;
+
+use std::sync::Arc;
+
+use tauri::{Manager, RunEvent};
+
+use crate::state::AppState;
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .setup(|app| {
+            let log_guard = match app.path().app_log_dir() {
+                Ok(dir) => logging::init(&dir),
+                Err(e) => {
+                    eprintln!("PortLens: log directory unavailable: {e}");
+                    None
+                }
+            };
+            let data_dir = app.path().app_local_data_dir()?;
+            let state = Arc::new(AppState::initialize(&data_dir, log_guard));
+            let scheduler = scheduler::start(app.handle().clone(), state.clone());
+            state.attach_scheduler(scheduler);
+            app.manage(state);
+            tracing::info!(target: "app", version = env!("CARGO_PKG_VERSION"), "PortLens started");
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app::get_app_status,
+            commands::system::get_system_info,
+            commands::system::get_system_metrics,
+            commands::settings::get_settings,
+            commands::settings::update_settings,
+        ])
+        .build(tauri::generate_context!());
+
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            eprintln!("PortLens failed to start: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event
+            && let Some(state) = handle.try_state::<Arc<AppState>>()
+        {
+            state.shutdown();
+        }
+    });
+}

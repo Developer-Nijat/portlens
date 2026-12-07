@@ -1,0 +1,18 @@
+// Declaring the app's commands here makes Tauri generate one permission per command
+// (`allow-<command>`). Commands are then denied unless a capability grants them,
+// which turns `capabilities/default.json` into the IPC allow-list.
+const COMMANDS: &[&str] = &[
+    "get_app_status",
+    "get_system_info",
+    "get_system_metrics",
+    "get_settings",
+    "update_settings",
+];
+
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run tauri-build");
+}

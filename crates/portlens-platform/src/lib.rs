@@ -1,0 +1,27 @@
+//! Platform adapters for PortLens.
+//!
+//! Every operating-system call is made here, behind the port traits defined in
+//! `portlens_core::ports`. On non-Windows targets the crate still compiles and every
+//! provider reports `PL-SYS-001` (unsupported environment) instead of fabricating data.
+
+use std::sync::Arc;
+
+use portlens_core::ports::SystemInfoProvider;
+
+#[cfg(windows)]
+mod windows;
+
+#[cfg(not(windows))]
+mod unsupported;
+
+/// Returns the system information provider for the current platform.
+pub fn system_info_provider() -> Arc<dyn SystemInfoProvider> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::system_info::WindowsSystemInfo::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedSystemInfo)
+    }
+}

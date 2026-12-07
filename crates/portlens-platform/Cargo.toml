@@ -1,0 +1,26 @@
+[package]
+name = "portlens-platform"
+description = "PortLens Windows platform adapters (windows-rs). All unsafe Win32 calls live here."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+portlens-core.workspace = true
+tracing.workspace = true
+
+# Same major line as Tauri 2.13 uses, so only one copy of the bindings is compiled.
+[target.'cfg(windows)'.dependencies.windows]
+version = "=0.62.2"
+features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+]
+
+[lints]
+workspace = true

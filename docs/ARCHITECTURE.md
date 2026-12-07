@@ -1,0 +1,74 @@
+# Architecture
+
+## Layers
+
+```
+React UI (src/)                       presentation: views, components, Zustand stores
+   |  typed commands + events         src/lib/ipc.ts is the only module allowed to call Tauri
+   v
+src-tauri (crate `portlens`)          application: commands, validation, state, scheduler, logging
+   |
+   v
+crates/portlens-engines               engines: business logic, depends only on port traits
+   |                    \
+   v                     v
+crates/portlens-platform  crates/portlens-storage
+Windows adapters          SQLite: connection, migrations, repositories
+(windows-rs, all unsafe)
+   \                     /
+    v                   v
+crates/portlens-core                  domain models, DTOs, error codes, port traits, time
+```
+
+Dependency rules:
+
+- `portlens-core` depends on nothing OS-specific. It defines the **port traits**
+  (`ports::SystemInfoProvider`, later `NetworkTableProvider`, `ProcessProvider`, ...).
+- `portlens-platform` implements the ports for Windows. On other targets it compiles and
+  every call returns `PL-SYS-001` (unsupported), so nothing is fabricated.
+- `portlens-engines` contains logic (deltas, diffing, scoring) over the traits and is tested
+  with fakes (`engines/src/testing.rs`).
+- `portlens-storage` owns SQL. No other crate writes SQL.
+- `src-tauri` wires the pieces together and is the only crate that knows about Tauri.
+- The frontend never touches Windows APIs; ESLint blocks `@tauri-apps/api/core|event`
+  imports outside `src/lib/ipc.ts`.
+
+## Runtime model
+
+- **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
+  (`commands::blocking`), so the UI thread never waits on a system call.
+- **Scheduler** (`src-tauri/src/scheduler.rs`): a dedicated thread samples system metrics at
+  the configured interval and pushes `portlens://system-metrics` events. Interval changes wake
+  it immediately through a control channel; shutdown joins it.
+- **Engines are the single source of truth**: UI requests read the engine's latest sample
+  instead of sampling again, keeping CPU deltas on a regular interval (PRD FR-01).
+- **Failure isolation**: if the database cannot be opened, `AppState.db` holds the error,
+  monitoring continues and the UI shows `PL-DB-001`.
+- **Shutdown** (`RunEvent::Exit`): stop the scheduler, `wal_checkpoint(TRUNCATE)`.
+
+## Frontend structure
+
+```
+src/app/            App root, navigation model (views, phases, shortcuts)
+src/components/     layout (Sidebar, TopBar, StatusBar) and shared design-system components
+src/features/       one folder per view (dashboard, settings, planned, ...)
+src/lib/            ipc.ts (typed backend access), format.ts, privileges.ts
+src/stores/         Zustand stores for shared state only
+src/styles/         tokens.css (design tokens), base, layout, components
+src/types/generated DTOs generated from Rust (do not edit)
+```
+
+## Design system
+
+Dark-first tokens in `src/styles/tokens.css` (PRD 8.1 colors). Fonts are local Windows fonts
+(Segoe UI Variable, Cascadia Mono): no remote assets. Core components: `Card`, `KpiCard`,
+`Badge`/`StatusDot`, `DataTable` (dense, sortable, filterable, `aria-sort`), `StatePanel`
+(planned / error / warning states that always say why and what to do).
+
+Rule: a value that is not available renders as `-` with a reason, never as `0`.
+
+## Feature flags
+
+Version-dependent Windows APIs are selected at runtime with fallbacks (for example
+`GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)` falling back to `SYSTEM_INFO`). Cargo feature
+flags will gate optional subsystems as they arrive (planned: `etw` in phase 5).

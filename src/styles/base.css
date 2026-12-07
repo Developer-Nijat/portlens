@@ -1,0 +1,88 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pl-bg);
+  color: var(--pl-text);
+  font-family: var(--pl-font-sans);
+  font-size: var(--pl-text-md);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--pl-focus);
+}
+
+::selection {
+  background: var(--pl-primary-soft);
+}
+
+/* Technical values (addresses, paths, hashes) are selectable and monospaced. */
+.mono {
+  font-family: var(--pl-font-mono);
+  font-size: 0.95em;
+  user-select: text;
+}
+
+.muted {
+  color: var(--pl-text-muted);
+}
+
+.faint {
+  color: var(--pl-text-faint);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--pl-border-strong);
+  border-radius: 10px;
+  border: 2px solid var(--pl-bg);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

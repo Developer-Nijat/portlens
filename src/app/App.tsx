@@ -1,0 +1,86 @@
+import { useEffect } from "react";
+
+import { Sidebar } from "../components/layout/Sidebar";
+import { StatusBar } from "../components/layout/StatusBar";
+import { TopBar } from "../components/layout/TopBar";
+import { DashboardView } from "../features/dashboard/DashboardView";
+import { PlannedView } from "../features/planned/PlannedView";
+import { SettingsView } from "../features/settings/SettingsView";
+import { events } from "../lib/ipc";
+import { useSettingsStore } from "../stores/settingsStore";
+import { useSystemStore } from "../stores/systemStore";
+import { useUiStore } from "../stores/uiStore";
+import { VIEWS, getView, isPlanned, type ViewId } from "./navigation";
+
+const STATUS_REFRESH_MS = 30_000;
+
+function ActiveView({ id }: { id: ViewId }) {
+  const view = getView(id);
+  if (isPlanned(view)) return <PlannedView view={view} />;
+  switch (id) {
+    case "dashboard":
+      return <DashboardView />;
+    case "settings":
+      return <SettingsView />;
+    default:
+      return <PlannedView view={view} />;
+  }
+}
+
+export function App() {
+  const activeView = useUiStore((s) => s.activeView);
+  const navigate = useUiStore((s) => s.navigate);
+
+  // Bootstrap: static info, status, settings, then live metrics.
+  useEffect(() => {
+    const system = useSystemStore.getState();
+    void system.loadInfo();
+    void system.loadAppStatus();
+    void useSettingsStore.getState().load();
+
+    let disposed = false;
+    const cleanups: (() => void)[] = [];
+    void system.startLive().then((off) => (disposed ? off() : cleanups.push(off)));
+    void events
+      .onSettingsChanged((s) => useSettingsStore.getState().applyExternal(s))
+      .then((off) => (disposed ? off() : cleanups.push(off)));
+    const timer = window.setInterval(
+      () => void useSystemStore.getState().loadAppStatus(),
+      STATUS_REFRESH_MS,
+    );
+
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      cleanups.forEach((off) => off());
+    };
+  }, []);
+
+  // Ctrl+1..9 switches views.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      const n = Number.parseInt(e.key, 10);
+      const view = VIEWS[n - 1];
+      if (view) {
+        e.preventDefault();
+        navigate(view.id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate]);
+
+  return (
+    <div className="shell">
+      <Sidebar />
+      <main className="main">
+        <TopBar />
+        <div className="content" key={activeView}>
+          <ActiveView id={activeView} />
+        </div>
+      </main>
+      <StatusBar />
+    </div>
+  );
+}

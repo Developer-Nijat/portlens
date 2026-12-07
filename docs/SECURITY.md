@@ -1,0 +1,60 @@
+# Security model
+
+## Principles
+
+1. Runs as a standard user by default (`asInvoker`; no admin manifest).
+2. Elevated operations (firewall changes, phase 8) will run in a separate, short-lived helper
+   that accepts only a whitelist of typed operations on PortLens-owned rules.
+3. No arbitrary command execution: no shell plugin, no process spawning from IPC input.
+4. No automatic blocking. Every privileged or disruptive action needs explicit confirmation.
+5. All data stays local. No telemetry, no cloud calls, no remote content in the WebView.
+6. Never fabricate data: unavailable values are reported with a reason and an error code.
+
+## IPC surface (enforced)
+
+- Tauri app manifest (`src-tauri/build.rs`) declares every command, which makes commands
+  deny-by-default. `capabilities/default.json` grants only:
+  `core:event:allow-listen`, `core:event:allow-unlisten` and the five PortLens commands.
+- No Tauri plugins are enabled (no shell, fs, http, dialog, opener).
+- Command input is validated in Rust: DTOs use `deny_unknown_fields`, settings ranges are
+  checked by `AppSettings::validate` before persisting.
+- Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
+  and `plugin:window|close` are rejected; `update_settings` with an extra field or an
+  out-of-range value is rejected with nothing written.
+
+## WebView hardening
+
+- CSP (production), set in `tauri.conf.json`:
+
+  ```text
+  default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+  img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost;
+  object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  ```
+
+  `style-src` allows `'unsafe-inline'` because React and Recharts set inline style
+  attributes; scripts stay strictly same-origin.
+
+- `withGlobalTauri: false`: the Tauri API is not exposed as a global.
+- `freezePrototype` is **off**. With it on, the bundled `decimal.js-light` (a Recharts
+  dependency) throws at load time (`Cannot assign to read only property 'valueOf'`) and the
+  window renders blank. The CSP, no remote content and the command allow-list remain the
+  primary defenses. Revisit if the dependency changes.
+- Context menu suppressed except on inputs and technical values.
+
+## Logging
+
+Local files only (`%LOCALAPPDATA%\dev.aliyev.portlens\logs`, 14 daily files). Errors carry the
+API name and Win32/HRESULT code; no command lines, file contents or secrets.
+
+## Privacy defaults
+
+- Process command lines are not recorded unless the user enables it in Settings.
+- The computer name is shown locally and never transmitted.
+
+## Supply chain
+
+- npm versions are exact (`save-exact`), `package-lock.json` committed; `npm audit` clean at
+  bootstrap.
+- Rust versions pinned with `=` in the workspace; `Cargo.lock` committed.
+- Planned for phase 10: `cargo audit`/`cargo deny`, `npm audit` in CI, code signing.

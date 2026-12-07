@@ -1,0 +1,38 @@
+//! Non-Windows fallback: every query reports an explicit unsupported state.
+
+use portlens_core::error::{AppError, AppResult, ErrorCode};
+use portlens_core::ports::SystemInfoProvider;
+use portlens_core::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
+
+pub struct UnsupportedSystemInfo;
+
+fn unsupported<T>() -> AppResult<T> {
+    Err(AppError::new(
+        ErrorCode::UnsupportedEnvironment,
+        "PortLens system monitoring requires Windows 10 or Windows 11",
+    ))
+}
+
+impl SystemInfoProvider for UnsupportedSystemInfo {
+    fn os_info(&self) -> AppResult<OsInfo> {
+        unsupported()
+    }
+    fn hardware_info(&self) -> AppResult<HardwareInfo> {
+        unsupported()
+    }
+    fn computer_name(&self) -> AppResult<Option<String>> {
+        unsupported()
+    }
+    fn memory_status(&self) -> AppResult<MemoryStatus> {
+        unsupported()
+    }
+    fn cpu_times(&self) -> AppResult<CpuTimes> {
+        unsupported()
+    }
+    fn uptime_ms(&self) -> AppResult<u64> {
+        unsupported()
+    }
+    fn privileges(&self) -> AppResult<PrivilegeInfo> {
+        unsupported()
+    }
+}

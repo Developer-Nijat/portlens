@@ -1,0 +1,122 @@
+import { Cable, Clock, Cpu, MemoryStick, Network, Radio } from "lucide-react";
+
+import { Card } from "../../components/shared/Card";
+import { KpiCard } from "../../components/shared/KpiCard";
+import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
+import { formatBytes, formatDuration, formatPercent } from "../../lib/format";
+import { useSystemStore } from "../../stores/systemStore";
+import { ModuleStatusTable } from "./ModuleStatusTable";
+import { ResourceChart } from "./ResourceChart";
+import { SystemOverviewCard } from "./SystemOverviewCard";
+
+export function DashboardView() {
+  const metrics = useSystemStore((s) => s.metrics);
+  const metricsError = useSystemStore((s) => s.metricsError);
+  const appStatus = useSystemStore((s) => s.appStatus);
+  const latest = metrics.at(-1);
+
+  return (
+    <div className="page">
+      {metricsError && <ErrorPanel error={metricsError} title="Live metrics are unavailable" />}
+
+      <div className="grid grid--kpi">
+        <KpiCard
+          label="CPU"
+          icon={Cpu}
+          value={latest?.cpuPercent != null ? formatPercent(latest.cpuPercent) : null}
+          meter={latest?.cpuPercent ?? null}
+          meterColor="var(--pl-chart-cpu)"
+          hint={
+            latest && latest.cpuPercent == null
+              ? "Needs a second sample"
+              : "System-wide utilisation"
+          }
+        />
+        <KpiCard
+          label="Memory"
+          icon={MemoryStick}
+          value={latest ? formatPercent(latest.memory.usedPercent) : null}
+          meter={latest?.memory.usedPercent ?? null}
+          meterColor="var(--pl-chart-mem)"
+          hint={
+            latest
+              ? `${formatBytes(latest.memory.totalBytes - latest.memory.availableBytes)} of ${formatBytes(latest.memory.totalBytes)}`
+              : undefined
+          }
+        />
+        <KpiCard
+          label="Uptime"
+          icon={Clock}
+          value={latest ? formatDuration(latest.uptimeMs) : null}
+          hint="Since last Windows start"
+        />
+        {/* Network KPIs stay explicitly unavailable until the network engine exists (phase 3). */}
+        <KpiCard
+          label="TCP connections"
+          icon={Network}
+          value={null}
+          hint="Network engine: phase 3"
+        />
+        <KpiCard label="Listening ports" icon={Cable} value={null} hint="Network engine: phase 3" />
+        <KpiCard label="UDP endpoints" icon={Radio} value={null} hint="Network engine: phase 3" />
+      </div>
+
+      <div className="grid grid--2-1">
+        <Card
+          title="Resource usage"
+          subtitle="Live, sampled by the Rust engine"
+          actions={
+            <div className="chart-legend">
+              <span>
+                <span
+                  className="chart-legend__swatch"
+                  style={{ background: "var(--pl-chart-cpu)" }}
+                />
+                CPU
+              </span>
+              <span>
+                <span
+                  className="chart-legend__swatch"
+                  style={{ background: "var(--pl-chart-mem)" }}
+                />
+                Memory
+              </span>
+            </div>
+          }
+        >
+          {metrics.length < 2 ? (
+            <div className="muted" style={{ height: 240, display: "grid", placeItems: "center" }}>
+              Collecting samples
+            </div>
+          ) : (
+            <ResourceChart metrics={metrics} />
+          )}
+        </Card>
+        <SystemOverviewCard />
+      </div>
+
+      <div className="grid grid--2">
+        <Card title="Engine status" subtitle="What this build monitors today" flush>
+          {appStatus.status === "ready" && <ModuleStatusTable modules={appStatus.data.modules} />}
+          {appStatus.status === "error" && (
+            <div style={{ padding: 16 }}>
+              <ErrorPanel error={appStatus.error} />
+            </div>
+          )}
+        </Card>
+        <Card title="Recent security events">
+          <StatePanel variant="planned" title="Security detection arrives in phase 7">
+            Alerts will appear here with the rule that fired, the evidence and an explainable risk
+            score. PortLens does not show sample or placeholder alerts.
+          </StatePanel>
+          <div style={{ marginTop: 12 }}>
+            <StatePanel variant="info" title="Detection is advisory">
+              A risk score prioritises what to look at. It is not proof of malware, and a valid
+              signature is not proof of safety.
+            </StatePanel>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}

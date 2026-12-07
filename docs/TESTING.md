@@ -1,0 +1,39 @@
+# Testing
+
+Run everything: `npm run verify`.
+
+## Rust (`cargo test --workspace`)
+
+| Crate               | What is covered                                                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `portlens-core`     | Error code stability and serialization, FILETIME conversion, CPU delta math (incl. backwards counters), Windows 11 name normalization, OS support boundaries, settings validation / round trip / corrupt values / unknown fields. Also generates the TS bindings.                                                                                |
+| `portlens-storage`  | Migrations: all tables created, idempotent, checksum tamper detection, newer-schema refusal, atomic rollback of a failed migration, backup before destructive migration; schema rules: PID reuse, open-connection fingerprint uniqueness, foreign keys; file DB uses WAL + FK; corrupt file is rejected and left untouched; settings repository. |
+| `portlens-engines`  | System engine with a fake provider: first sample has no CPU %, delta on the second, boot time, errors propagate and nothing is fabricated.                                                                                                                                                                                                       |
+| `portlens-platform` | **Integration tests against the real Windows APIs** (`tests/windows_system_info.rs`): OS info, hardware, memory, CPU times advance, uptime, elevation, computer name; registry reads incl. missing value and type mismatch.                                                                                                                      |
+| `portlens` (app)    | Module status derivation: planned modules never report active, failures carry codes, elevation note.                                                                                                                                                                                                                                             |
+
+## Frontend (`npm test`, Vitest + jsdom)
+
+Formatters, IPC error normalization and the explicit "not in desktop runtime" state,
+`DataTable` sorting (nulls last), filtering and header interaction, store history bounds and
+de-duplication, settings validation, privilege descriptions.
+
+## Phase 1 manual verification (performed)
+
+1. `npm run build:dev` builds `target\debug\portlens.exe`.
+2. The app starts, creates `portlens.db` with all 9 tables, WAL mode and migration v1; a second
+   start applies no migrations.
+3. Dashboard shows real OS/hardware data and a live CPU/RAM chart; privilege badge shows
+   "Standard user".
+4. Settings change is persisted to `app_settings` through IPC and reverted.
+5. IPC allow-list: shell/fs/window plugin commands are denied; invalid settings are rejected.
+
+UI checks were done through the WebView2 DevTools protocol (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`),
+which only sees the PortLens page.
+
+## Planned
+
+- Phase 3: loopback TCP listener / UDP socket tests to verify PID-to-port mapping.
+- Phase 4: signed vs unsigned test executables; cache invalidation on file change.
+- Phase 8: firewall rule create/read/delete against a test executable (elevated test run).
+- Phase 10: Windows 10 VM run, performance profile, database recovery tests.

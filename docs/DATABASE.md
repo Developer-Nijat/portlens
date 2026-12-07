@@ -1,0 +1,54 @@
+# Database
+
+SQLite, file `%LOCALAPPDATA%\dev.aliyev.portlens\portlens.db`, accessed only through
+`crates/portlens-storage`.
+
+## Connection setup (every open)
+
+| Setting        | Value      | Why                                                       |
+| -------------- | ---------- | --------------------------------------------------------- |
+| `foreign_keys` | ON         | Verified after setting; open fails if it is not on        |
+| `journal_mode` | WAL        | Verified; concurrent reads while writing                  |
+| `synchronous`  | NORMAL     | Safe against app crashes in WAL mode                      |
+| `busy_timeout` | 5 s        |                                                           |
+| `quick_check`  | must be ok | A corrupt file is reported (PL-DB-001), never overwritten |
+
+WAL is checkpointed with `wal_checkpoint(TRUNCATE)` on shutdown; SQLite's automatic
+checkpoint (1000 pages) runs in between.
+
+## Migrations
+
+- Embedded SQL files in `crates/portlens-storage/migrations/`, listed in `migrations.rs`.
+- Append-only. Each migration runs in one transaction together with its
+  `schema_migrations` row, so a failing migration leaves no partial schema.
+- `schema_migrations(version, name, checksum, applied_at)`. The checksum (FNV-1a over the SQL
+  with normalized line endings) detects edits to already-applied migrations; the app then
+  refuses to start the database (PL-DB-002) instead of drifting.
+- A database created by a newer build (higher version) is refused, not downgraded.
+- A migration marked `destructive: true` triggers `VACUUM INTO portlens.v<from>-<ts>.bak.db`
+  before it runs (only when a schema already exists).
+
+## Schema v1 (`0001_initial.sql`)
+
+Conventions: `*_at` and `first_seen`/`last_seen` columns are UTC Unix milliseconds; IPs are
+canonical text; enumerations are enforced with `CHECK`.
+
+| Table               | Purpose and identity rules                                                                                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `processes`         | One row per process instance. Identity is `UNIQUE(pid, created_at)`: PID reuse creates a new row                                                                                                                       |
+| `connections`       | One row per connection instance. `fingerprint` is unique **among open rows** (partial index `WHERE closed_at IS NULL`); refreshes update `last_seen`, closing sets `closed_at`, and a reappearing tuple gets a new row |
+| `process_events`    | Lifecycle history; `dedup_key` UNIQUE so snapshot and ETW observations are stored once                                                                                                                                 |
+| `security_events`   | Alerts with rule id, severity, 0-100 risk score, evidence JSON, decision, status; `dedup_key` UNIQUE                                                                                                                   |
+| `startup_items`     | Startup entries; `fingerprint` (source + location + name) UNIQUE; `is_present`/`removed_at` keep history                                                                                                               |
+| `firewall_rules`    | Only PortLens-created rules; `previous_state_json` supports restore                                                                                                                                                    |
+| `signature_cache`   | `UNIQUE(file_path, file_hash)`; `file_size`/`file_modified_at` invalidate cheaply before re-hashing                                                                                                                    |
+| `app_settings`      | One JSON value per key (`json_valid` enforced)                                                                                                                                                                         |
+| `schema_migrations` | Applied migrations with checksums                                                                                                                                                                                      |
+
+Foreign keys from history tables use `ON DELETE SET NULL`, so retention cleanup of old
+processes never cascades into deleting security history.
+
+## Retention
+
+`retentionDays` (1 to 365, default 30) is stored now; batched cleanup arrives with the event
+engine (phase 5). Closed connections are kept until retention removes them.

@@ -1,0 +1,80 @@
+/*
+ * PortLens design tokens (PRD 8.1). Dark-first; every color used in the UI comes from here.
+ * Fonts are local Windows fonts only: no remote font loading (CSP + local-first).
+ */
+:root {
+  /* Surfaces */
+  --pl-bg: #0b1020;
+  --pl-sidebar: #10182a;
+  --pl-surface: #151f32;
+  --pl-surface-raised: #1a2540;
+  --pl-surface-sunken: #0e1527;
+  --pl-border: #22304d;
+  --pl-border-strong: #2e3f63;
+  --pl-row-hover: #1a2742;
+  --pl-row-selected: #19324f;
+
+  /* Text */
+  --pl-text: #e5edf7;
+  --pl-text-muted: #94a3b8;
+  --pl-text-faint: #64748b;
+
+  /* Semantic */
+  --pl-primary: #38bdf8;
+  --pl-primary-strong: #0ea5e9;
+  --pl-primary-soft: rgba(56, 189, 248, 0.12);
+  --pl-success: #34d399;
+  --pl-success-soft: rgba(52, 211, 153, 0.12);
+  --pl-warning: #fbbf24;
+  --pl-warning-soft: rgba(251, 191, 36, 0.12);
+  --pl-danger: #f87171;
+  --pl-danger-soft: rgba(248, 113, 113, 0.12);
+  --pl-info: #a78bfa;
+  --pl-info-soft: rgba(167, 139, 250, 0.12);
+
+  /* Risk scale (PRD 9.5) */
+  --pl-risk-informational: #64748b;
+  --pl-risk-low: #38bdf8;
+  --pl-risk-medium: #fbbf24;
+  --pl-risk-high: #fb923c;
+  --pl-risk-critical: #f87171;
+
+  /* Charts */
+  --pl-chart-cpu: #38bdf8;
+  --pl-chart-mem: #a78bfa;
+  --pl-chart-grid: #1e2a44;
+
+  /* Typography */
+  --pl-font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --pl-font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  --pl-text-xs: 11px;
+  --pl-text-sm: 12px;
+  --pl-text-md: 13px;
+  --pl-text-lg: 15px;
+  --pl-text-xl: 18px;
+  --pl-text-2xl: 24px;
+  --pl-text-kpi: 28px;
+
+  /* Spacing (4px grid) */
+  --pl-space-1: 4px;
+  --pl-space-2: 8px;
+  --pl-space-3: 12px;
+  --pl-space-4: 16px;
+  --pl-space-5: 20px;
+  --pl-space-6: 24px;
+  --pl-space-8: 32px;
+
+  /* Shape & motion */
+  --pl-radius-sm: 4px;
+  --pl-radius: 6px;
+  --pl-radius-lg: 10px;
+  --pl-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+  --pl-focus: 0 0 0 2px var(--pl-bg), 0 0 0 4px var(--pl-primary);
+  --pl-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --pl-sidebar-width: 236px;
+  --pl-topbar-height: 56px;
+  --pl-statusbar-height: 26px;
+  --pl-row-height: 30px;
+}

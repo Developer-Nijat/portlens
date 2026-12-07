@@ -1,0 +1,188 @@
+import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+
+export interface Column<T> {
+  id: string;
+  header: string;
+  /** Cell content. Defaults to `String(sortValue(row))`. */
+  render?: (row: T) => ReactNode;
+  /** Value used for sorting and text filtering. Omit to make the column unsortable. */
+  sortValue?: (row: T) => string | number | null;
+  align?: "left" | "right";
+  mono?: boolean;
+  width?: number | string;
+}
+
+export type SortDirection = "asc" | "desc";
+export interface SortState {
+  columnId: string;
+  direction: SortDirection;
+}
+
+interface DataTableProps<T> {
+  columns: readonly Column<T>[];
+  rows: readonly T[];
+  rowKey: (row: T) => string;
+  initialSort?: SortState;
+  filterable?: boolean;
+  filterPlaceholder?: string;
+  emptyMessage?: string;
+  selectedKey?: string | null;
+  onSelect?: (row: T) => void;
+  ariaLabel: string;
+}
+
+/** Sorts rows by a column. `null` values always sort last. Stable for equal keys. */
+export function sortRows<T>(
+  rows: readonly T[],
+  columns: readonly Column<T>[],
+  sort: SortState | null,
+): T[] {
+  const col = sort && columns.find((c) => c.id === sort.columnId);
+  if (!sort || !col?.sortValue) return rows.slice();
+  const get = col.sortValue;
+  const dir = sort.direction === "asc" ? 1 : -1;
+  return rows
+    .map((row, index) => ({ row, index, key: get(row) }))
+    .sort((a, b) => {
+      if (a.key == null && b.key == null) return a.index - b.index;
+      if (a.key == null) return 1;
+      if (b.key == null) return -1;
+      const cmp =
+        typeof a.key === "number" && typeof b.key === "number"
+          ? a.key - b.key
+          : String(a.key).localeCompare(String(b.key), undefined, { numeric: true });
+      return cmp === 0 ? a.index - b.index : cmp * dir;
+    })
+    .map((x) => x.row);
+}
+
+/** Case-insensitive match of every whitespace-separated term against any sortable column. */
+export function filterRows<T>(
+  rows: readonly T[],
+  columns: readonly Column<T>[],
+  query: string,
+): T[] {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return rows.slice();
+  const getters = columns.flatMap((c) => (c.sortValue ? [c.sortValue] : []));
+  return rows.filter((row) => {
+    const haystack = getters
+      .map((g) => g(row))
+      .filter((v) => v != null)
+      .join(" ")
+      .toLowerCase();
+    return terms.every((t) => haystack.includes(t));
+  });
+}
+
+export function DataTable<T>({
+  columns,
+  rows,
+  rowKey,
+  initialSort,
+  filterable,
+  filterPlaceholder = "Filter",
+  emptyMessage = "No rows",
+  selectedKey,
+  onSelect,
+  ariaLabel,
+}: DataTableProps<T>) {
+  const [sort, setSort] = useState<SortState | null>(initialSort ?? null);
+  const [query, setQuery] = useState("");
+
+  const visible = useMemo(
+    () => sortRows(filterRows(rows, columns, query), columns, sort),
+    [rows, columns, query, sort],
+  );
+
+  const toggleSort = (id: string) =>
+    setSort((s) =>
+      s?.columnId === id
+        ? { columnId: id, direction: s.direction === "asc" ? "desc" : "asc" }
+        : { columnId: id, direction: "asc" },
+    );
+
+  return (
+    <div>
+      {filterable && (
+        <div className="table-toolbar">
+          <label className="search">
+            <Search size={14} aria-hidden />
+            <input
+              className="input"
+              type="search"
+              value={query}
+              placeholder={filterPlaceholder}
+              aria-label={`${ariaLabel} filter`}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
+      <div className="table-wrap">
+        <table className="table" aria-label={ariaLabel}>
+          <thead>
+            <tr>
+              {columns.map((c) => {
+                const active = sort?.columnId === c.id;
+                const ariaSort = active
+                  ? sort.direction === "asc"
+                    ? "ascending"
+                    : "descending"
+                  : undefined;
+                const SortIcon = !active
+                  ? ChevronsUpDown
+                  : sort.direction === "asc"
+                    ? ArrowUp
+                    : ArrowDown;
+                return (
+                  <th
+                    key={c.id}
+                    aria-sort={ariaSort}
+                    className={c.align === "right" ? "align-right" : undefined}
+                    style={c.width != null ? { width: c.width } : undefined}
+                  >
+                    {c.sortValue ? (
+                      <button type="button" onClick={() => toggleSort(c.id)}>
+                        {c.header}
+                        <SortIcon size={12} aria-hidden style={{ opacity: active ? 1 : 0.4 }} />
+                      </button>
+                    ) : (
+                      <span className="th-static">{c.header}</span>
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => {
+              const key = rowKey(row);
+              return (
+                <tr
+                  key={key}
+                  aria-selected={selectedKey === key ? true : undefined}
+                  onClick={onSelect ? () => onSelect(row) : undefined}
+                  style={onSelect ? { cursor: "pointer" } : undefined}
+                >
+                  {columns.map((c) => (
+                    <td
+                      key={c.id}
+                      className={[c.align === "right" ? "align-right" : "", c.mono ? "mono" : ""]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {c.render ? c.render(row) : String(c.sortValue?.(row) ?? "-")}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {visible.length === 0 && <div className="table-empty">{emptyMessage}</div>}
+      </div>
+    </div>
+  );
+}

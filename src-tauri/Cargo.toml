@@ -1,0 +1,35 @@
+[package]
+name = "portlens"
+description = "PortLens desktop application (Tauri shell, IPC commands, wiring)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+default-run = "portlens"
+
+[lib]
+name = "portlens_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+portlens-core.workspace = true
+portlens-platform.workspace = true
+portlens-storage.workspace = true
+portlens-engines.workspace = true
+
+# No optional Tauri plugins (shell, fs, http, ...) are enabled: the frontend can only
+# call PortLens' own allow-listed commands. See docs/SECURITY.md.
+tauri = { version = "=2.13.0", features = [] }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender.workspace = true
+parking_lot.workspace = true
+
+[lints]
+workspace = true

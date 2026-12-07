@@ -1,0 +1,95 @@
+//! Process-wide application state shared by commands and background workers.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use parking_lot::{Mutex, RwLock};
+use portlens_core::error::AppError;
+use portlens_core::settings::AppSettings;
+use portlens_core::time::now_unix_ms;
+use portlens_engines::system::SystemEngine;
+use portlens_storage::{Database, repositories};
+use tracing_appender::non_blocking::WorkerGuard;
+
+use crate::scheduler::SchedulerHandle;
+
+pub const DATABASE_FILE: &str = "portlens.db";
+
+pub struct AppState {
+    pub started_at_ms: i64,
+    /// A database failure must not take the whole app down (PRD 4.2): monitoring keeps
+    /// working and the UI shows PL-DB-001 with the reason.
+    pub db: Result<Arc<Database>, AppError>,
+    pub system: Arc<SystemEngine>,
+    pub settings: RwLock<AppSettings>,
+    scheduler: Mutex<Option<SchedulerHandle>>,
+    _log_guard: Option<WorkerGuard>,
+}
+
+impl AppState {
+    pub fn initialize(data_dir: &Path, log_guard: Option<WorkerGuard>) -> Self {
+        let started_at_ms = now_unix_ms();
+        let db_path = data_dir.join(DATABASE_FILE);
+        let db = match Database::open(&db_path, started_at_ms) {
+            Ok((db, report)) => {
+                tracing::info!(
+                    target: "storage",
+                    from = report.from_version,
+                    to = report.to_version,
+                    applied = report.applied.len(),
+                    backup = report.backup_created,
+                    "database ready"
+                );
+                Ok(Arc::new(db))
+            }
+            Err(e) => {
+                tracing::error!(target: "storage", error = %e, "database unavailable");
+                Err(AppError::from(e))
+            }
+        };
+
+        let settings = match &db {
+            Ok(db) => db.with_conn(|c| repositories::settings::load(c)).unwrap_or_else(|e| {
+                tracing::warn!(target: "storage", error = %e, "settings unreadable; using defaults");
+                AppSettings::default()
+            }),
+            Err(_) => AppSettings::default(),
+        };
+
+        Self {
+            started_at_ms,
+            db,
+            system: Arc::new(SystemEngine::new(portlens_platform::system_info_provider())),
+            settings: RwLock::new(settings),
+            scheduler: Mutex::new(None),
+            _log_guard: log_guard,
+        }
+    }
+
+    pub fn attach_scheduler(&self, handle: SchedulerHandle) {
+        *self.scheduler.lock() = Some(handle);
+    }
+
+    pub fn reconfigure_scheduler(&self) {
+        if let Some(s) = self.scheduler.lock().as_ref() {
+            s.reconfigure();
+        }
+    }
+
+    pub fn database(&self) -> Result<Arc<Database>, AppError> {
+        self.db.clone()
+    }
+
+    /// Stops background work and checkpoints the WAL. Idempotent.
+    pub fn shutdown(&self) {
+        if let Some(s) = self.scheduler.lock().take() {
+            s.stop();
+        }
+        if let Ok(db) = &self.db
+            && let Err(e) = db.checkpoint()
+        {
+            tracing::warn!(target: "storage", error = %e, "WAL checkpoint on shutdown failed");
+        }
+        tracing::info!(target: "app", "PortLens stopped");
+    }
+}
