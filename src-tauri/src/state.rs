@@ -7,6 +7,7 @@ use parking_lot::{Mutex, RwLock};
 use portlens_core::error::AppError;
 use portlens_core::settings::AppSettings;
 use portlens_core::time::now_unix_ms;
+use portlens_engines::network::NetworkEngine;
 use portlens_engines::process::ProcessEngine;
 use portlens_engines::system::SystemEngine;
 use portlens_storage::{Database, repositories};
@@ -25,6 +26,8 @@ pub struct AppState {
     pub processes: Arc<ProcessEngine>,
     /// Last process snapshot error, cleared on the next success.
     pub process_error: RwLock<Option<AppError>>,
+    pub network: Arc<NetworkEngine>,
+    pub network_error: RwLock<Option<AppError>>,
     pub settings: RwLock<AppSettings>,
     scheduler: Mutex<Option<SchedulerHandle>>,
     _log_guard: Option<WorkerGuard>,
@@ -61,14 +64,20 @@ impl AppState {
         };
 
         let system_provider = portlens_platform::system_info_provider();
+        let processes = Arc::new(ProcessEngine::new(
+            portlens_platform::process_provider(),
+            system_provider.clone(),
+        ));
         Self {
             started_at_ms,
             db,
-            system: Arc::new(SystemEngine::new(system_provider.clone())),
-            processes: Arc::new(ProcessEngine::new(
-                portlens_platform::process_provider(),
-                system_provider,
+            system: Arc::new(SystemEngine::new(system_provider)),
+            network: Arc::new(NetworkEngine::new(
+                portlens_platform::network_provider(),
+                processes.clone(),
             )),
+            network_error: RwLock::new(None),
+            processes,
             process_error: RwLock::new(None),
             settings: RwLock::new(settings),
             scheduler: Mutex::new(None),

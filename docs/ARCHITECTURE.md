@@ -38,9 +38,12 @@ Dependency rules:
 - **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
   (`commands::blocking`), so the UI thread never waits on a system call.
 - **Scheduler** (`src-tauri/src/scheduler.rs`): one thread per monitoring task (metrics,
-  processes), each with its own interval from settings, so a slow task cannot delay another.
+  processes, network), each with its own interval from settings, so a slow task cannot delay another.
   Each pushes an update event and reports errors once per failure streak. Interval changes wake
   the workers through their control channels; shutdown joins them.
+- **Network pipeline**: `NetworkEngine::refresh` reads the TCP/UDP tables, names owners from
+  the process engine's latest snapshot (no extra process queries), diffs against the
+  previous snapshot and the worker persists opened/closed/state changes.
 - **Process pipeline**: `ProcessEngine::refresh` diffs the new Toolhelp snapshot against the
   previous one (the first is a silent baseline), then the worker persists the baseline or the
   changes and emits a summary. The UI fetches the full list only while the Processes view is

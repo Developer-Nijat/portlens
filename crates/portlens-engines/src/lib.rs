@@ -1,8 +1,9 @@
 //! PortLens engines: business logic that sits between the IPC commands and the
 //! platform adapters. Engines only see `portlens_core::ports` traits, so every engine
-//! is unit-testable with fakes. Later phases add network, process, privacy, security,
-//! firewall and event engines here.
+//! is unit-testable with fakes. Later phases add privacy, security, firewall and event
+//! engines here.
 
+pub mod network;
 pub mod process;
 pub mod system;
 

@@ -19,12 +19,20 @@ pub struct Migration {
     pub destructive: bool,
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "initial",
-    sql: include_str!("../migrations/0001_initial.sql"),
-    destructive: false,
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "initial",
+        sql: include_str!("../migrations/0001_initial.sql"),
+        destructive: false,
+    },
+    Migration {
+        version: 2,
+        name: "connection_owner",
+        sql: include_str!("../migrations/0002_connection_owner.sql"),
+        destructive: false,
+    },
+];
 
 pub fn latest_version() -> u32 {
     MIGRATIONS.last().map_or(0, |m| m.version)
@@ -197,10 +205,17 @@ mod tests {
     fn detects_modified_applied_migration() {
         let mut c = mem();
         run_with(&mut c, MIGRATIONS, 1, no_backup).unwrap();
-        let tampered = [Migration {
-            sql: "CREATE TABLE x (a INTEGER);",
-            ..MIGRATIONS[0]
-        }];
+        let tampered: Vec<Migration> = MIGRATIONS
+            .iter()
+            .map(|m| Migration {
+                sql: if m.version == 1 {
+                    "CREATE TABLE x (a INTEGER);"
+                } else {
+                    m.sql
+                },
+                ..*m
+            })
+            .collect();
         let err = run_with(&mut c, &tampered, 2, no_backup).unwrap_err();
         assert!(matches!(
             err,

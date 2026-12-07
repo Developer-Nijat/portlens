@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use portlens_core::error::AppError;
+use portlens_core::network::NetworkSummary;
 use portlens_core::process::ProcessSummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
 use portlens_core::system::{OsInfo, PrivilegeInfo};
@@ -26,6 +27,13 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
             (None, Some(s)) => ProcessHealth::Running(&s.summary),
             (None, None) => ProcessHealth::Pending,
         };
+        let latest_net = state.network.latest();
+        let network_error = state.network_error.read().clone();
+        let network = match (&network_error, &latest_net) {
+            (Some(e), _) => NetworkHealth::Failed(e),
+            (None, Some(s)) => NetworkHealth::Running(&s.summary),
+            (None, None) => NetworkHealth::Pending,
+        };
         Ok(AppStatus {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             started_at_ms: state.started_at_ms,
@@ -34,6 +42,7 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                 database.as_ref(),
                 privileges.as_ref(),
                 processes,
+                network,
             ),
             database: database.ok(),
             privileges,
@@ -49,6 +58,12 @@ pub(crate) enum ProcessHealth<'a> {
     Failed(&'a AppError),
 }
 
+pub(crate) enum NetworkHealth<'a> {
+    Pending,
+    Running(&'a NetworkSummary),
+    Failed(&'a AppError),
+}
+
 /// Module health shown in the UI. Modules that are not built yet are reported as
 /// `Planned` with no data, never as active.
 pub(crate) fn module_statuses(
@@ -56,6 +71,7 @@ pub(crate) fn module_statuses(
     db: Result<&DatabaseStatus, &AppError>,
     privileges: Option<&PrivilegeInfo>,
     processes: ProcessHealth<'_>,
+    network: NetworkHealth<'_>,
 ) -> Vec<ModuleStatus> {
     let system = match os {
         Ok(os) if os.is_supported => (
@@ -120,6 +136,55 @@ pub(crate) fn module_statuses(
             format!("{}: {}", e.code, e.message),
         ),
     };
+    let (network, ports) = match network {
+        NetworkHealth::Pending => {
+            let p = || {
+                (
+                    ModuleState::Active,
+                    "Waiting for the first TCP/UDP snapshot".to_string(),
+                )
+            };
+            (p(), p())
+        }
+        NetworkHealth::Running(s) => {
+            // A table that failed (e.g. IPv6 disabled) is a partial view, reported as such.
+            let state = if s.unavailable.is_empty() {
+                ModuleState::Active
+            } else {
+                ModuleState::Degraded
+            };
+            let missing = if s.unavailable.is_empty() {
+                String::new()
+            } else {
+                format!("; unavailable: {}", s.unavailable.join(", "))
+            };
+            (
+                (
+                    state,
+                    format!(
+                        "{} TCP connections, {} UDP endpoints{missing}",
+                        s.tcp_connections, s.udp_endpoints
+                    ),
+                ),
+                (
+                    state,
+                    format!(
+                        "{} listening TCP sockets, {} processes with network activity",
+                        s.listening_ports, s.network_processes
+                    ),
+                ),
+            )
+        }
+        NetworkHealth::Failed(e) => {
+            let f = || {
+                (
+                    ModuleState::Unavailable,
+                    format!("{}: {}", e.code, e.message),
+                )
+            };
+            (f(), f())
+        }
+    };
     let firewall_note = match privileges {
         Some(p) if p.is_elevated => "Planned for phase 8.",
         _ => {
@@ -139,8 +204,8 @@ pub(crate) fn module_statuses(
         m(ModuleId::System, "System information", system, 1),
         m(ModuleId::Storage, "Local database", storage, 1),
         m(ModuleId::Processes, "Process engine", processes, 2),
-        m(ModuleId::Network, "Network engine", planned(3), 3),
-        m(ModuleId::Ports, "Port mapping", planned(3), 3),
+        m(ModuleId::Network, "Network engine", network, 3),
+        m(ModuleId::Ports, "Port mapping", ports, 3),
         m(ModuleId::Events, "Event engine", planned(5), 5),
         m(ModuleId::Privacy, "Privacy engine", planned(6), 6),
         m(ModuleId::Security, "Security engine", planned(7), 7),
@@ -194,12 +259,18 @@ mod tests {
     fn healthy_system_reports_active_core_and_planned_rest() {
         let o = os(26_100, true);
         let d = db(true);
-        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Pending);
+        let list = module_statuses(
+            Ok(&o),
+            Ok(&d),
+            None,
+            ProcessHealth::Pending,
+            NetworkHealth::Pending,
+        );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Active);
         for id in [
-            ModuleId::Network,
-            ModuleId::Ports,
+            ModuleId::Events,
+            ModuleId::Privacy,
             ModuleId::Firewall,
             ModuleId::Security,
         ] {
@@ -218,7 +289,13 @@ mod tests {
             "The local database is unavailable",
         );
         let o = os(9_600, false);
-        let list = module_statuses(Ok(&o), Err(&err), None, ProcessHealth::Pending);
+        let list = module_statuses(
+            Ok(&o),
+            Err(&err),
+            None,
+            ProcessHealth::Pending,
+            NetworkHealth::Pending,
+        );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Unavailable);
         let storage = list.iter().find(|m| m.id == ModuleId::Storage).unwrap();
         assert_eq!(storage.state, ModuleState::Unavailable);
@@ -229,7 +306,13 @@ mod tests {
     fn integrity_failure_is_degraded() {
         let o = os(26_100, true);
         let d = db(false);
-        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Pending);
+        let list = module_statuses(
+            Ok(&o),
+            Ok(&d),
+            None,
+            ProcessHealth::Pending,
+            NetworkHealth::Pending,
+        );
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Degraded);
     }
 
@@ -241,7 +324,13 @@ mod tests {
             is_elevated: false,
             elevation_type: ElevationType::Limited,
         };
-        let list = module_statuses(Ok(&o), Ok(&d), Some(&p), ProcessHealth::Pending);
+        let list = module_statuses(
+            Ok(&o),
+            Ok(&d),
+            Some(&p),
+            ProcessHealth::Pending,
+            NetworkHealth::Pending,
+        );
         let fw = list.iter().find(|m| m.id == ModuleId::Firewall).unwrap();
         assert!(fw.detail.contains("elevation"));
     }
@@ -262,17 +351,35 @@ mod tests {
         let o = os(26_100, true);
         let d = db(true);
         let full = summary(120, 0);
-        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Running(&full));
+        let list = module_statuses(
+            Ok(&o),
+            Ok(&d),
+            None,
+            ProcessHealth::Running(&full),
+            NetworkHealth::Pending,
+        );
         assert_eq!(state_of(&list, ModuleId::Processes), ModuleState::Active);
 
         let limited = summary(120, 14);
-        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Running(&limited));
+        let list = module_statuses(
+            Ok(&o),
+            Ok(&d),
+            None,
+            ProcessHealth::Running(&limited),
+            NetworkHealth::Pending,
+        );
         let p = list.iter().find(|m| m.id == ModuleId::Processes).unwrap();
         assert_eq!(p.state, ModuleState::Degraded);
         assert!(p.detail.contains("14") && p.detail.contains("access denied"));
 
         let err = AppError::new(ErrorCode::SystemQueryFailed, "Process list unavailable");
-        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Failed(&err));
+        let list = module_statuses(
+            Ok(&o),
+            Ok(&d),
+            None,
+            ProcessHealth::Failed(&err),
+            NetworkHealth::Pending,
+        );
         assert_eq!(
             state_of(&list, ModuleId::Processes),
             ModuleState::Unavailable

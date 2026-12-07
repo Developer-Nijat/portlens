@@ -4,6 +4,7 @@ import { Card } from "../../components/shared/Card";
 import { KpiCard } from "../../components/shared/KpiCard";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatBytes, formatDuration, formatPercent } from "../../lib/format";
+import { useNetworkStore } from "../../stores/networkStore";
 import { useProcessStore } from "../../stores/processStore";
 import { useSystemStore } from "../../stores/systemStore";
 import { ModuleStatusTable } from "./ModuleStatusTable";
@@ -16,6 +17,7 @@ export function DashboardView() {
   const appStatus = useSystemStore((s) => s.appStatus);
   const latest = metrics.at(-1);
   const processes = useProcessStore((s) => s.summary);
+  const net = useNetworkStore((s) => s.summary);
 
   return (
     <div className="page">
@@ -64,15 +66,28 @@ export function DashboardView() {
               : "Waiting for the first snapshot"
           }
         />
-        {/* Network KPIs stay explicitly unavailable until the network engine exists (phase 3). */}
         <KpiCard
           label="TCP connections"
           icon={Network}
-          value={null}
-          hint="Network engine: phase 3"
+          value={net ? String(net.tcpConnections) : null}
+          hint={net ? `${net.tcpEstablished} established` : "Waiting for the first snapshot"}
         />
-        <KpiCard label="Listening ports" icon={Cable} value={null} hint="Network engine: phase 3" />
-        <KpiCard label="UDP endpoints" icon={Radio} value={null} hint="Network engine: phase 3" />
+        <KpiCard
+          label="Listening ports"
+          icon={Cable}
+          value={net ? String(net.listeningPorts) : null}
+          hint={net ? `${net.networkProcesses} processes use the network` : undefined}
+        />
+        <KpiCard
+          label="UDP endpoints"
+          icon={Radio}
+          value={net ? String(net.udpEndpoints) : null}
+          hint={
+            net
+              ? `${net.openedSinceLaunch} opened, ${net.closedSinceLaunch} closed since start`
+              : undefined
+          }
+        />
       </div>
 
       <div className="grid grid--2-1">

@@ -19,6 +19,8 @@
 | Memory (2)                  | `GetProcessMemoryInfo(PROCESS_MEMORY_COUNTERS_EX)`                                                     | Sometimes | Working set and private bytes                                                    |
 | Handles, session (2)        | `GetProcessHandleCount`, `ProcessIdToSessionId`                                                        | Sometimes |                                                                                  |
 | User, elevation (2)         | `OpenProcessToken(TOKEN_QUERY)`, `GetTokenInformation(TokenUser, TokenElevation)`, `LookupAccountSidW` | Sometimes | On demand only (detail panel)                                                    |
+| TCP table (3)               | `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_ALL)`, `AF_INET` + `AF_INET6`                                 | No        | Growing buffer with retries; ports/addresses converted from network byte order   |
+| UDP table (3)               | `GetExtendedUdpTable(UDP_TABLE_OWNER_PID)`, `AF_INET` + `AF_INET6`                                     | No        | Endpoints only: no peer, no state                                                |
 | Architecture (2)            | `IsWow64Process2`                                                                                      | Sometimes | On demand; `IMAGE_FILE_MACHINE_UNKNOWN` means native                             |
 
 ### Known Windows quirks handled
@@ -33,7 +35,6 @@
 
 | Phase | Data              | API                                                            | Admin               |
 | ----- | ----------------- | -------------------------------------------------------------- | ------------------- |
-| 3     | TCP / UDP tables  | `GetExtendedTcpTable`, `GetExtendedUdpTable` (IPv4 + IPv6)     | Usually no          |
 | 4     | Signatures        | `WinVerifyTrust` (+ SHA-256 hashing, cached)                   | No                  |
 | 5     | Events            | ETW (provider-dependent), snapshot diffing as primary          | Depends on provider |
 | 6     | Startup           | Registry Run/RunOnce, Startup folders, Task Scheduler metadata | Source-dependent    |
@@ -46,6 +47,13 @@
   by every app in real time. PortLens will show what Windows records (ConsentStore
   timestamps), labelled best-effort, and "Limited visibility" otherwise.
 - **UDP** is connectionless: endpoints have no remote peer or state.
+- **Connections** are polled every `networkRefreshSecs`: short-lived connections between two
+  snapshots are not seen, and open/close times are detection times.
+- **Direction** is inferred (inbound when the owning process listens on the local port).
+  It is not observed from the handshake, so it can be wrong for unusual socket setups.
+- **TIME_WAIT** rows have no owner (PID 0) in Windows; PortLens keeps the original owner
+  when it saw the connection before, otherwise shows "No owner".
+- No reverse DNS or geo-IP lookups are made: addresses stay on the machine.
 - A **firewall rule** filters traffic; it does not close a port.
 - **Process access**: protected processes and other users' processes deny
   `PROCESS_QUERY_LIMITED_INFORMATION` to a standard user (on a typical Windows 11 machine

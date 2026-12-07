@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-port-history"
+description = "Enables the get_port_history command without any pre-configured scope."
+commands.allow = ["get_port_history"]
+
+[[permission]]
+identifier = "deny-get-port-history"
+description = "Denies the get_port_history command without any pre-configured scope."
+commands.deny = ["get_port_history"]

@@ -116,7 +116,7 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
     };
 
     let processes = {
-        let interval_state = state.clone();
+        let (app, state, interval_state) = (app.clone(), state.clone(), state.clone());
         let mut streak = FailureStreak { failing: false };
         spawn_periodic(
             "processes",
@@ -139,8 +139,33 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
         )
     };
 
+    let network = {
+        let interval_state = state.clone();
+        let mut streak = FailureStreak { failing: false };
+        let mut last_touch = 0i64;
+        spawn_periodic(
+            "network",
+            move || secs(interval_state.settings.read().network_refresh_secs),
+            move || {
+                let now = now_unix_ms();
+                match state.network.refresh(now) {
+                    Ok(r) => {
+                        streak.ok();
+                        *state.network_error.write() = None;
+                        persist_network(&state, &r, now, &mut last_touch);
+                        emit(&app, events::NETWORK_UPDATED, &r.snapshot.summary);
+                    }
+                    Err(e) => {
+                        *state.network_error.write() = Some(e.clone());
+                        streak.fail(&app, events::NETWORK_ERROR, "network snapshot", &e);
+                    }
+                }
+            },
+        )
+    };
+
     SchedulerHandle {
-        workers: vec![metrics, processes],
+        workers: vec![metrics, processes, network],
     }
 }
 
@@ -163,6 +188,47 @@ fn persist_processes(state: &AppState, r: &portlens_engines::process::ProcessRef
     });
     if let Err(e) = result {
         tracing::warn!(target: "processes", error = %e, "process history not saved");
+    }
+}
+
+/// How often `last_seen` of open connections is refreshed (one UPDATE for all rows).
+const TOUCH_INTERVAL_MS: i64 = 30_000;
+
+fn persist_network(
+    state: &AppState,
+    r: &portlens_engines::network::NetworkRefresh,
+    now: i64,
+    last_touch: &mut i64,
+) {
+    let Ok(db) = &state.db else { return };
+    let result = db.with_conn(|c| {
+        if r.is_baseline {
+            let report = repositories::connections::record_baseline(c, &r.current, now)?;
+            tracing::info!(
+                target: "network",
+                continued = report.continued,
+                inserted = report.inserted,
+                closed = report.closed,
+                "network baseline recorded"
+            );
+            *last_touch = now;
+        } else {
+            repositories::connections::record_changes(
+                c,
+                &r.opened,
+                &r.closed,
+                &r.state_changed,
+                now,
+            )?;
+            if now - *last_touch >= TOUCH_INTERVAL_MS {
+                repositories::connections::touch_open(c, now)?;
+                *last_touch = now;
+            }
+        }
+        Ok(())
+    });
+    if let Err(e) = result {
+        tracing::warn!(target: "network", error = %e, "network history not saved");
     }
 }
 

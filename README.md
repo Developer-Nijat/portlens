@@ -8,7 +8,7 @@ PortLens is **not** an antivirus, EDR or packet sniffer. It uses no kernel drive
 packet interception or TLS decryption, never blocks anything automatically and sends no data
 off the machine.
 
-> Status: **Phase 2 of 10** (foundation, process engine). See [docs/ROADMAP.md](docs/ROADMAP.md) for the
+> Status: **Phase 3 of 10** (foundation, process and network engines). See [docs/ROADMAP.md](docs/ROADMAP.md) for the
 > implementation checklist. Modules not built yet are shown in the app as "planned", with no
 > sample data.
 

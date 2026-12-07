@@ -56,6 +56,16 @@ canonical text; enumerations are enforced with `CHECK`.
   unknown, so none is recorded).
 - Command lines are never stored (`recordCommandLines` is off and not yet collected).
 
+### Connection rows (phase 3, migration 0002)
+
+- Inserted when first seen, `state` updated on change, `closed_at` set when gone.
+  `last_seen` of open rows is refreshed every 30 s in one statement, not per snapshot.
+- On start-up, rows still open continue; rows gone are closed with `closed_at = last_seen`
+  (the last time PortLens saw them, so the real close was at or after it).
+- Migration 0002 adds `pid` and `process_name`, so port history can name the owner even
+  when `process_id` is NULL (creation time hidden from a standard user).
+- TCP listeners opening/closing are also written to `process_events`.
+
 Foreign keys from history tables use `ON DELETE SET NULL`, so retention cleanup of old
 processes never cascades into deleting security history.
 

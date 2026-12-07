@@ -4,6 +4,7 @@
 //! Windows-specific code stays in `portlens-platform`.
 
 use crate::error::AppResult;
+use crate::network::RawNetworkTables;
 use crate::process::{ProcessDetails, RawProcess};
 use crate::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
 
@@ -30,4 +31,10 @@ pub trait ProcessProvider: Send + Sync {
     /// the live process, so a reused PID is reported as exited instead of returning
     /// details of a different program.
     fn details(&self, pid: u32, created_at_ms: Option<i64>) -> AppResult<ProcessDetails>;
+}
+
+/// TCP and UDP tables (IPv4 and IPv6) with owning PIDs. A table that cannot be read is
+/// listed in `unavailable`; the call fails only when no table could be read.
+pub trait NetworkProvider: Send + Sync {
+    fn sockets(&self) -> AppResult<RawNetworkTables>;
 }

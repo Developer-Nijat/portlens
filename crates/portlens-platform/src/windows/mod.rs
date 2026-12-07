@@ -3,6 +3,7 @@
 
 pub(crate) mod error;
 pub(crate) mod handle;
+pub(crate) mod network;
 pub(crate) mod process;
 pub(crate) mod registry;
 pub(crate) mod system_info;

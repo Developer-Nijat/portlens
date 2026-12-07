@@ -35,12 +35,20 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 - [x] Unit tests (identity, parent resolution, diffing, CPU, repository) and real-API
       integration tests (own process, System/Idle, child start/exit, snapshot < 1 s)
 
-## Phase 3: Network engine
+## Phase 3: Network engine (done)
 
-- [ ] `GetExtendedTcpTable` / `GetExtendedUdpTable`, IPv4 + IPv6
-- [ ] Connection fingerprint, snapshot comparison, open/closed tracking
-- [ ] Listening ports, port-to-process mapping
-- [ ] Network Monitor and Port Manager views, dashboard KPIs
+- [x] `GetExtendedTcpTable` / `GetExtendedUdpTable`, IPv4 + IPv6, owner PID; a failed table
+      is reported, the others still shown
+- [x] Connection fingerprint (protocol, endpoints, owner PID, ordinal for duplicate tuples);
+      TIME_WAIT with PID 0 continues the same connection
+- [x] Snapshot comparison with a silent baseline; opened/closed events; `connections`
+      persistence (open, state change, close; continued across restarts)
+- [x] Direction (inbound / outbound / listening) when determinable; address scope
+- [x] Listening ports and UDP endpoints, port-to-process mapping, port history
+      (migration 0002 keeps owner PID and name on each row)
+- [x] `listening_opened` / `listening_closed` process events
+- [x] Network Monitor (filters, detail, recent events), Port Manager (history, process link),
+      process detail network section, dashboard KPIs, module status
 
 ## Phase 4: Process intelligence
 

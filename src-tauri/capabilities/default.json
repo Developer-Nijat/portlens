@@ -12,6 +12,8 @@
     "allow-get-settings",
     "allow-update-settings",
     "allow-get-process-snapshot",
-    "allow-get-process-details"
+    "allow-get-process-details",
+    "allow-get-network-snapshot",
+    "allow-get-port-history"
   ]
 }

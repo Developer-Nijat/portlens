@@ -10,6 +10,7 @@
 //! DTOs derive `ts_rs::TS`; `npm run bindings` regenerates `src/types/generated`.
 
 pub mod error;
+pub mod network;
 pub mod ports;
 pub mod process;
 pub mod settings;

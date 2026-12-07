@@ -13,6 +13,7 @@ import {
   formatTimestamp,
 } from "../../lib/format";
 import { useProcessStore } from "../../stores/processStore";
+import { useUiStore } from "../../stores/uiStore";
 import type { ProcessInfo } from "../../types/generated/ProcessInfo";
 import { ProcessDetailPanel } from "./ProcessDetailPanel";
 import { RecentProcessEvents } from "./RecentProcessEvents";
@@ -99,6 +100,13 @@ export function ProcessesView() {
   const [selected, setSelected] = useState<ProcessInfo | null>(null);
 
   useEffect(() => useProcessStore.getState().watch(), []);
+  // A link from another view (e.g. a port's owner) selects that process instance.
+  const [focusUid, setFocusUid] = useState(() => useUiStore.getState().takeFocus("processes"));
+  const focused = focusUid ? snapshot?.processes.find((p) => p.uid === focusUid) : undefined;
+  if (focused) {
+    setFocusUid(null);
+    setSelected(focused);
+  }
 
   const rows = useMemo(() => filterByAccess(snapshot?.processes ?? [], filter), [snapshot, filter]);
   // Keep the panel on the same instance: refresh its live values, or keep the last values

@@ -9,5 +9,9 @@ pub const SYSTEM_METRICS_ERROR: &str = "portlens://system-metrics-error";
 pub const PROCESSES_UPDATED: &str = "portlens://processes-updated";
 /// Payload: `AppError`. Emitted when a process snapshot fails (once per failure streak).
 pub const PROCESSES_ERROR: &str = "portlens://processes-error";
+/// Payload: `NetworkSummary`. Emitted after every network refresh.
+pub const NETWORK_UPDATED: &str = "portlens://network-updated";
+/// Payload: `AppError`. Emitted when the TCP/UDP tables cannot be read (once per streak).
+pub const NETWORK_ERROR: &str = "portlens://network-error";
 /// Payload: `AppSettings`. Emitted after settings were saved.
 pub const SETTINGS_CHANGED: &str = "portlens://settings-changed";

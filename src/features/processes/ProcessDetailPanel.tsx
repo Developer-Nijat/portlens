@@ -11,7 +11,16 @@ import {
   formatPercent,
   formatTimestamp,
 } from "../../lib/format";
+import { useNetworkStore } from "../../stores/networkStore";
 import { useProcessStore } from "../../stores/processStore";
+import { useUiStore } from "../../stores/uiStore";
+import {
+  PROTOCOL_LABEL,
+  connectionsOf,
+  endpoint,
+  portKey,
+  stateLabel,
+} from "../network/networkModel";
 import type { ProcessDetails } from "../../types/generated/ProcessDetails";
 import type { ProcessInfo } from "../../types/generated/ProcessInfo";
 import { STATUS_HELP, STATUS_LABEL, STATUS_TONE, childrenOf, describeParent } from "./processModel";
@@ -71,6 +80,10 @@ export function ProcessDetailPanel({ process: p, exited, all, onSelect, onClose 
   }, [p.uid, exited, loadDetails]);
 
   const children = childrenOf(all, p);
+  const network = useNetworkStore((s) => s.snapshot);
+  const focusOn = useUiStore((s) => s.focusOn);
+  useEffect(() => useNetworkStore.getState().watch(), []);
+  const conns = network ? connectionsOf(network.connections, p.pid, p.uid) : [];
 
   return (
     <Card
@@ -166,9 +179,42 @@ export function ProcessDetailPanel({ process: p, exited, all, onSelect, onClose 
         )}
       </Section>
 
-      <Section title="Network and security">
+      <Section title={`Network (${conns.length})`}>
+        {!network && <p className="muted">Reading the TCP and UDP tables</p>}
+        {network && conns.length === 0 && (
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            No open TCP connections or UDP endpoints.
+          </p>
+        )}
+        {conns.length > 0 && (
+          <ul className="link-list">
+            {conns.slice(0, 30).map((c) => (
+              <li key={c.uid} className="mono" style={{ fontSize: 12 }}>
+                {c.state === "listen" || c.state === "endpoint" ? (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => focusOn("ports", portKey(c))}
+                  >
+                    {PROTOCOL_LABEL[c.protocol]} {endpoint(c.localAddress, c.localPort)}{" "}
+                    {stateLabel(c.state)}
+                  </button>
+                ) : (
+                  <span>
+                    {PROTOCOL_LABEL[c.protocol]} {endpoint(c.remoteAddress, c.remotePort)}{" "}
+                    <span className="muted">{stateLabel(c.state)}</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {conns.length > 30 && <p className="muted">and {conns.length - 30} more</p>}
+      </Section>
+
+      <Section title="Security">
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          Connections owned by this process arrive in phase 3; security findings in phase 7.
+          Rule-based findings arrive in phase 7.
         </p>
       </Section>
     </Card>

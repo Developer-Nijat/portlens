@@ -509,6 +509,12 @@
   color: var(--pl-danger);
 }
 
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+}
+
 /* Processes */
 .split {
   display: grid;

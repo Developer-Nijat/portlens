@@ -1,7 +1,8 @@
 //! Non-Windows fallback: every query reports an explicit unsupported state.
 
 use portlens_core::error::{AppError, AppResult, ErrorCode};
-use portlens_core::ports::{ProcessProvider, SystemInfoProvider};
+use portlens_core::network::RawNetworkTables;
+use portlens_core::ports::{NetworkProvider, ProcessProvider, SystemInfoProvider};
 use portlens_core::process::{ProcessDetails, RawProcess};
 use portlens_core::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
 
@@ -45,6 +46,14 @@ impl ProcessProvider for UnsupportedProcesses {
         unsupported()
     }
     fn details(&self, _pid: u32, _created_at_ms: Option<i64>) -> AppResult<ProcessDetails> {
+        unsupported()
+    }
+}
+
+pub struct UnsupportedNetwork;
+
+impl NetworkProvider for UnsupportedNetwork {
+    fn sockets(&self) -> AppResult<RawNetworkTables> {
         unsupported()
     }
 }

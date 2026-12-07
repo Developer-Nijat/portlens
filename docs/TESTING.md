@@ -20,6 +20,17 @@ de-duplication, settings validation, privilege descriptions, process access filt
 description and child matching by instance, and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 3 manual verification (performed)
+
+1. Network Monitor lists ~130 real TCP/UDP rows with owners; loopback pairs (e.g. `epmd` /
+   `erl`) show one inbound and one outbound side.
+2. Port Manager lists 40 TCP listeners and 42 UDP endpoints; selecting port 445 shows
+   `System (PID 4)` and its history; links open the owning process.
+3. Dashboard TCP / listening / UDP KPIs match the views; migration 0002 applied to the
+   existing database and the baseline continued 126 open rows.
+4. Integration tests: own loopback listener, client and server sides, UDP endpoint, IPv6
+   loopback, closed listener disappearing, table read < 500 ms.
+
 ## Phase 2 manual verification (performed)
 
 1. Processes view lists ~310 real processes; sorting, filtering and the access filter work.
@@ -46,7 +57,6 @@ which only sees the PortLens page.
 ## Planned
 
 - Phase 2 (later): elevated run comparison of access-denied counts.
-- Phase 3: loopback TCP listener / UDP socket tests to verify PID-to-port mapping.
 - Phase 4: signed vs unsigned test executables; cache invalidation on file change.
 - Phase 8: firewall rule create/read/delete against a test executable (elevated test run).
 - Phase 10: Windows 10 VM run, performance profile, database recovery tests.

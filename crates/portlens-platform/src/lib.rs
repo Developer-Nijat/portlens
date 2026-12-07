@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use portlens_core::ports::{ProcessProvider, SystemInfoProvider};
+use portlens_core::ports::{NetworkProvider, ProcessProvider, SystemInfoProvider};
 
 #[cfg(windows)]
 mod windows;
@@ -35,5 +35,17 @@ pub fn process_provider() -> Arc<dyn ProcessProvider> {
     #[cfg(not(windows))]
     {
         Arc::new(unsupported::UnsupportedProcesses)
+    }
+}
+
+/// Returns the TCP/UDP table provider for the current platform.
+pub fn network_provider() -> Arc<dyn NetworkProvider> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::network::WindowsNetwork::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedNetwork)
     }
 }

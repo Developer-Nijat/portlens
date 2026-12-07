@@ -9,6 +9,8 @@ const COMMANDS: &[&str] = &[
     "update_settings",
     "get_process_snapshot",
     "get_process_details",
+    "get_network_snapshot",
+    "get_port_history",
 ];
 
 fn main() {

@@ -4,10 +4,13 @@ import { Sidebar } from "../components/layout/Sidebar";
 import { StatusBar } from "../components/layout/StatusBar";
 import { TopBar } from "../components/layout/TopBar";
 import { DashboardView } from "../features/dashboard/DashboardView";
+import { NetworkView } from "../features/network/NetworkView";
 import { PlannedView } from "../features/planned/PlannedView";
+import { PortsView } from "../features/ports/PortsView";
 import { ProcessesView } from "../features/processes/ProcessesView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { events } from "../lib/ipc";
+import { useNetworkStore } from "../stores/networkStore";
 import { useProcessStore } from "../stores/processStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useSystemStore } from "../stores/systemStore";
@@ -22,6 +25,10 @@ function ActiveView({ id }: { id: ViewId }) {
   switch (id) {
     case "dashboard":
       return <DashboardView />;
+    case "network":
+      return <NetworkView />;
+    case "ports":
+      return <PortsView />;
     case "processes":
       return <ProcessesView />;
     case "settings":
@@ -45,6 +52,10 @@ export function App() {
     let disposed = false;
     const cleanups: (() => void)[] = [];
     void system.startLive().then((off) => (disposed ? off() : cleanups.push(off)));
+    void useNetworkStore
+      .getState()
+      .startLive()
+      .then((off) => (disposed ? off() : cleanups.push(off)));
     void useProcessStore
       .getState()
       .startLive()

@@ -2,7 +2,8 @@
 
 use parking_lot::Mutex;
 use portlens_core::error::{AppError, AppResult, ErrorCode};
-use portlens_core::ports::{ProcessProvider, SystemInfoProvider};
+use portlens_core::network::{ConnectionState, Protocol, RawNetworkTables, RawSocket};
+use portlens_core::ports::{NetworkProvider, ProcessProvider, SystemInfoProvider};
 use portlens_core::process::{ProcessDetails, ProcessStatus, RawProcess};
 use portlens_core::system::{
     CpuArchitecture, CpuTimes, ElevationType, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo,
@@ -128,5 +129,105 @@ impl ProcessProvider for FakeProcesses {
             architecture: None,
             unavailable: vec![],
         })
+    }
+}
+
+/// TCP row; `remote` is `None` for LISTEN. `state` is the `MIB_TCP_STATE` number.
+pub(crate) fn tcp(
+    local: &str,
+    port: u16,
+    remote: Option<(&str, u16)>,
+    state: u32,
+    pid: u32,
+) -> RawSocket {
+    let local_address: std::net::IpAddr = local.parse().unwrap();
+    RawSocket {
+        protocol: if local_address.is_ipv6() {
+            Protocol::Tcp6
+        } else {
+            Protocol::Tcp
+        },
+        local_address,
+        local_scope_id: 0,
+        local_port: port,
+        remote_address: remote.map(|(a, _)| a.parse().unwrap()),
+        remote_scope_id: 0,
+        remote_port: remote.map(|(_, p)| p),
+        state: ConnectionState::from_mib(state),
+        pid,
+    }
+}
+
+pub(crate) fn udp(local: &str, port: u16, pid: u32) -> RawSocket {
+    let local_address: std::net::IpAddr = local.parse().unwrap();
+    RawSocket {
+        protocol: if local_address.is_ipv6() {
+            Protocol::Udp6
+        } else {
+            Protocol::Udp
+        },
+        local_address,
+        local_scope_id: 0,
+        local_port: port,
+        remote_address: None,
+        remote_scope_id: 0,
+        remote_port: None,
+        state: ConnectionState::Endpoint,
+        pid,
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct FakeNetwork {
+    list: Mutex<Vec<RawSocket>>,
+    fails: Mutex<bool>,
+}
+
+impl FakeNetwork {
+    pub(crate) fn set(&self, list: Vec<RawSocket>) {
+        *self.list.lock() = list;
+    }
+    pub(crate) fn fail(&self) {
+        *self.fails.lock() = true;
+    }
+}
+
+impl NetworkProvider for FakeNetwork {
+    fn sockets(&self) -> AppResult<RawNetworkTables> {
+        if *self.fails.lock() {
+            return Err(AppError::new(
+                ErrorCode::NetworkTableUnavailable,
+                "GetExtendedTcpTable failed",
+            ));
+        }
+        Ok(RawNetworkTables {
+            sockets: self.list.lock().clone(),
+            unavailable: vec![],
+        })
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct FakeOwners {
+    map: Mutex<std::collections::HashMap<u32, crate::network::Owner>>,
+}
+
+impl FakeOwners {
+    pub(crate) fn add(&self, pid: u32, name: &str, created_at_ms: Option<i64>) {
+        self.map.lock().insert(
+            pid,
+            crate::network::Owner {
+                name: name.to_string(),
+                uid: created_at_ms.map_or_else(|| format!("{pid}-x"), |t| format!("{pid}-{t}")),
+                executable_path: Some(format!(r"C:\Apps\{name}")),
+                created_at_ms,
+            },
+        );
+    }
+}
+
+impl crate::network::OwnerSource for FakeOwners {
+    fn owners(&self) -> std::collections::HashMap<u32, crate::network::Owner> {
+        self.map.lock().clone()
     }
 }

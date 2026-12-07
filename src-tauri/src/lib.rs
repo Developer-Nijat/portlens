@@ -41,6 +41,8 @@ pub fn run() {
             commands::settings::update_settings,
             commands::processes::get_process_snapshot,
             commands::processes::get_process_details,
+            commands::network::get_network_snapshot,
+            commands::network::get_port_history,
         ])
         .build(tauri::generate_context!());
 
