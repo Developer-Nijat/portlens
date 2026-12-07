@@ -10,6 +10,7 @@ import { useNetworkStore } from "../../stores/networkStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { ConnectionInfo } from "../../types/generated/ConnectionInfo";
 import type { NetworkSnapshot } from "../../types/generated/NetworkSnapshot";
+import { ExplainPanel } from "./ExplainPanel";
 import {
   DIRECTION_LABEL,
   PROTOCOL_FILTERS,
@@ -125,6 +126,7 @@ function ConnectionDetail({ c, onClose }: { c: ConnectionInfo; onClose: () => vo
         Direction is inferred: inbound when the same process listens on the local port. PortLens
         does not resolve host names and sends nothing off this machine.
       </p>
+      <ExplainPanel key={c.uid} uid={c.uid} />
     </Card>
   );
 }

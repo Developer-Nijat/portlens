@@ -15,6 +15,7 @@ pub mod network;
 pub mod ports;
 pub mod privacy;
 pub mod process;
+pub mod security;
 pub mod settings;
 pub mod signature;
 pub mod status;

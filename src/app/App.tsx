@@ -9,6 +9,7 @@ import { PlannedView } from "../features/planned/PlannedView";
 import { PortsView } from "../features/ports/PortsView";
 import { PrivacyView } from "../features/privacy/PrivacyView";
 import { ProcessesView } from "../features/processes/ProcessesView";
+import { SecurityView } from "../features/security/SecurityView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { TimelineView } from "../features/timeline/TimelineView";
 import { events } from "../lib/ipc";
@@ -16,6 +17,7 @@ import { useIntelStore } from "../stores/intelStore";
 import { useNetworkStore } from "../stores/networkStore";
 import { usePrivacyStore } from "../stores/privacyStore";
 import { useProcessStore } from "../stores/processStore";
+import { useSecurityStore } from "../stores/securityStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useSystemStore } from "../stores/systemStore";
 import { useUiStore } from "../stores/uiStore";
@@ -41,6 +43,8 @@ function ActiveView({ id }: { id: ViewId }) {
       return <TimelineView />;
     case "privacy":
       return <PrivacyView />;
+    case "security":
+      return <SecurityView />;
     default:
       return <PlannedView view={view} />;
   }
@@ -69,6 +73,10 @@ export function App() {
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));
     void usePrivacyStore
+      .getState()
+      .startLive()
+      .then((off) => (disposed ? off() : cleanups.push(off)));
+    void useSecurityStore
       .getState()
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));

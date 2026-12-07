@@ -8,18 +8,6 @@ export interface PlannedContent {
 
 /** Honest description of modules that are not built yet: what they will do and their known limits. */
 export const PLANNED_CONTENT: Partial<Record<ViewId, PlannedContent>> = {
-  security: {
-    willShow: [
-      "Alerts from deterministic rules (SEC-001 to SEC-006) with evidence",
-      "An explainable 0-100 risk score and suggested action per alert",
-      "Your decision and the resolution status of each alert",
-    ],
-    sources: ["Process, network, startup and signature data collected by the other engines"],
-    limits: [
-      "Risk scores are heuristic prioritisation, not malware detection.",
-      "Unsigned does not mean malicious, and signed does not mean safe.",
-    ],
-  },
   network: {
     willShow: [
       "TCP IPv4/IPv6 connections with state, and UDP IPv4/IPv6 endpoints",

@@ -5,8 +5,10 @@ use portlens_core::events::{EtwStatus, SessionAccess};
 use portlens_core::network::NetworkSummary;
 use portlens_core::privacy::{Availability, DeviceSnapshot, StartupInventory};
 use portlens_core::process::ProcessSummary;
+use portlens_core::security::SecuritySummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
 use portlens_core::system::{OsInfo, PrivilegeInfo};
+use portlens_storage::repositories;
 use tauri::State;
 
 use super::blocking;
@@ -50,6 +52,15 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                 privacy_status(
                     state.privacy.latest_startup().as_deref(),
                     state.privacy.latest_devices().as_deref(),
+                ),
+                security_status(
+                    state.db.is_ok(),
+                    state
+                        .db
+                        .as_ref()
+                        .ok()
+                        .and_then(|db| db.with_conn(|c| repositories::security::summary(c)).ok())
+                        .as_ref(),
                 ),
             ),
             database: database.ok(),
@@ -107,6 +118,28 @@ pub(crate) fn privacy_status(
     )
 }
 
+/// Security engine health: rules run on snapshots; without the database alerts cannot be
+/// stored or shown, so the engine is degraded.
+pub(crate) fn security_status(
+    db_ok: bool,
+    summary: Option<&SecuritySummary>,
+) -> (ModuleState, String) {
+    if !db_ok {
+        return (
+            ModuleState::Degraded,
+            "Rules run, but alerts cannot be stored without the database (PL-DB-001)".to_string(),
+        );
+    }
+    let active = summary.map_or(0, |s| s.active);
+    (
+        ModuleState::Active,
+        format!(
+            "6 rules (SEC-001 to SEC-006) on snapshot observations; {active} active alert{}",
+            if active == 1 { "" } else { "s" }
+        ),
+    )
+}
+
 /// State of the process engine as seen by the status command.
 pub(crate) enum ProcessHealth<'a> {
     Pending,
@@ -122,6 +155,7 @@ pub(crate) enum NetworkHealth<'a> {
 
 /// Module health shown in the UI. Modules that are not built yet are reported as
 /// `Planned` with no data, never as active.
+#[allow(clippy::too_many_arguments)] // one input per module, assembled in one place
 pub(crate) fn module_statuses(
     os: Result<&OsInfo, &AppError>,
     db: Result<&DatabaseStatus, &AppError>,
@@ -130,6 +164,7 @@ pub(crate) fn module_statuses(
     network: NetworkHealth<'_>,
     etw: Option<Result<&EtwStatus, &AppError>>,
     privacy: (ModuleState, String),
+    security: (ModuleState, String),
 ) -> Vec<ModuleStatus> {
     let system = match os {
         Ok(os) if os.is_supported => (
@@ -277,7 +312,6 @@ pub(crate) fn module_statuses(
         phase,
         detail,
     };
-    let planned = |phase: u8| (ModuleState::Planned, format!("Planned for phase {phase}."));
     vec![
         m(ModuleId::System, "System information", system, 1),
         m(ModuleId::Storage, "Local database", storage, 1),
@@ -286,7 +320,7 @@ pub(crate) fn module_statuses(
         m(ModuleId::Ports, "Port mapping", ports, 3),
         m(ModuleId::Events, "Event engine", events, 5),
         m(ModuleId::Privacy, "Privacy engine", privacy, 6),
-        m(ModuleId::Security, "Security engine", planned(7), 7),
+        m(ModuleId::Security, "Security engine", security, 7),
         m(
             ModuleId::Firewall,
             "Firewall engine",
@@ -345,18 +379,35 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Events), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Privacy), ModuleState::Active);
-        for id in [ModuleId::Firewall, ModuleId::Security] {
+        assert_eq!(state_of(&list, ModuleId::Security), ModuleState::Active);
+        {
+            let id = ModuleId::Firewall;
             assert_eq!(
                 state_of(&list, id),
                 ModuleState::Planned,
                 "{id:?} must not claim to be active"
             );
         }
+    }
+
+    #[test]
+    fn security_without_database_is_degraded() {
+        let (state, detail) = security_status(false, None);
+        assert_eq!(state, ModuleState::Degraded);
+        assert!(detail.contains("PL-DB-001"));
+        let s = SecuritySummary {
+            active: 2,
+            ..SecuritySummary::default()
+        };
+        let (state, detail) = security_status(true, Some(&s));
+        assert_eq!(state, ModuleState::Active);
+        assert!(detail.contains("2 active alerts"));
     }
 
     #[test]
@@ -374,6 +425,7 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Unavailable);
         let storage = list.iter().find(|m| m.id == ModuleId::Storage).unwrap();
@@ -393,6 +445,7 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Degraded);
     }
@@ -413,6 +466,7 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         let fw = list.iter().find(|m| m.id == ModuleId::Firewall).unwrap();
         assert!(fw.detail.contains("elevation"));
@@ -442,6 +496,7 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         assert_eq!(state_of(&list, ModuleId::Processes), ModuleState::Active);
 
@@ -454,6 +509,7 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         let p = list.iter().find(|m| m.id == ModuleId::Processes).unwrap();
         assert_eq!(p.state, ModuleState::Degraded);
@@ -468,6 +524,7 @@ mod tests {
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
+            security_status(true, None),
         );
         assert_eq!(
             state_of(&list, ModuleId::Processes),

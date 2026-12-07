@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-explain-connection"
+description = "Enables the explain_connection command without any pre-configured scope."
+commands.allow = ["explain_connection"]
+
+[[permission]]
+identifier = "deny-explain-connection"
+description = "Denies the explain_connection command without any pre-configured scope."
+commands.deny = ["explain_connection"]

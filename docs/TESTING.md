@@ -17,8 +17,29 @@ Run everything: `npm run verify`.
 Formatters, IPC error normalization and the explicit "not in desktop runtime" state,
 `DataTable` sorting (nulls last), filtering and header interaction, store history bounds and
 de-duplication, settings validation, privilege descriptions, process access filters, parent
-description and child matching by instance, and the Processes view (limited-access notice,
+description and child matching by instance, security model (score arithmetic, ordering,
+trust scope), and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
+
+## Phase 7 manual verification (performed)
+
+1. Unit tests: core risk score, severity bands, writable locations, query and decision
+   validation; engine rules SEC-001 to SEC-006 (signature wait, baseline profile age, burst
+   window, trust, raise interval); storage dedup into occurrences, decisions, trust entries,
+   listening history; connection explanation (direction, scope, ports, ownerless sockets);
+   frontend score arithmetic and alert ordering.
+2. Running app (standard user): migration 0005 applied (schema v5). A listener started on
+   127.0.0.1:8766 after PortLens raised SEC-002 within one network interval, scored
+   25 + 15 (new port) - 10 (loopback) - 10 (verified publisher "Python Software
+   Foundation") = 20, Low; a listener that already existed at the first snapshot raised
+   nothing (baseline).
+3. Security Center: the alert with score breakdown and evidence; Acknowledge, then Dismiss
+   with trust stored `dismissed` / "Trusted" and a suppression row; removing the trust entry
+   deleted it. Dashboard card and the Security engine module status showed the active alert;
+   the timeline entry carried the severity tone.
+4. Network Monitor, "Explain this connection" on a live HTTPS connection: outbound, public
+   address not looked up, port 443 described as commonly HTTPS, publisher verified, other
+   sockets of the process counted, and the visibility limits listed.
 
 ## Phase 6 manual verification (performed)
 

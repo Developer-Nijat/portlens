@@ -19,6 +19,12 @@ const COMMANDS: &[&str] = &[
     "get_startup_inventory",
     "refresh_startup_inventory",
     "get_device_usage",
+    "get_security_summary",
+    "list_alerts",
+    "update_alert",
+    "list_suppressions",
+    "remove_suppression",
+    "explain_connection",
 ];
 
 fn main() {

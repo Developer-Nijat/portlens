@@ -22,6 +22,12 @@
     "allow-get-event-sources",
     "allow-get-startup-inventory",
     "allow-refresh-startup-inventory",
-    "allow-get-device-usage"
+    "allow-get-device-usage",
+    "allow-get-security-summary",
+    "allow-list-alerts",
+    "allow-update-alert",
+    "allow-list-suppressions",
+    "allow-remove-suppression",
+    "allow-explain-connection"
   ]
 }

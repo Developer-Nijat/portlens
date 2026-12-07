@@ -8,6 +8,7 @@ import { formatClock, formatTimestamp } from "../../lib/format";
 import { useTimelineStore } from "../../stores/timelineStore";
 import type { EventSources } from "../../types/generated/EventSources";
 import type { TimelineEntry } from "../../types/generated/TimelineEntry";
+import { severityTone } from "../security/securityModel";
 import {
   ALL_KINDS,
   KIND_META,
@@ -36,7 +37,7 @@ function TimelineRow({ e, onProcess }: { e: TimelineEntry; onProcess: (name: str
         {e.approximate ? "~" : ""}
         {formatClock(e.occurredAtMs)}
       </span>
-      <Badge tone={e.kind === "securityAlert" && e.severity === "low" ? "warning" : meta.tone}>
+      <Badge tone={e.kind === "securityAlert" ? severityTone(e.severity, meta.tone) : meta.tone}>
         {meta.short}
       </Badge>
       <span className="timeline__main">

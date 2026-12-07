@@ -19,5 +19,8 @@ pub const INTEL_UPDATED: &str = "portlens://intel-updated";
 pub const STARTUP_UPDATED: &str = "portlens://startup-updated";
 /// Payload: `DeviceSnapshot`. Emitted when camera/microphone metadata changed.
 pub const DEVICES_UPDATED: &str = "portlens://devices-updated";
+/// Payload: number of alerts created by the evaluation (repeats of an active alert are
+/// counted on that alert). The UI then reloads alerts and the summary.
+pub const SECURITY_UPDATED: &str = "portlens://security-updated";
 /// Payload: `AppSettings`. Emitted after settings were saved.
 pub const SETTINGS_CHANGED: &str = "portlens://settings-changed";

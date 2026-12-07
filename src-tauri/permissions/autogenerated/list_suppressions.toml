@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-suppressions"
+description = "Enables the list_suppressions command without any pre-configured scope."
+commands.allow = ["list_suppressions"]
+
+[[permission]]
+identifier = "deny-list-suppressions"
+description = "Denies the list_suppressions command without any pre-configured scope."
+commands.deny = ["list_suppressions"]

@@ -12,13 +12,14 @@ import {
 
 import { Card } from "../../components/shared/Card";
 import { KpiCard } from "../../components/shared/KpiCard";
-import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
+import { ErrorPanel } from "../../components/shared/StatePanel";
 import { formatBytes, formatDuration, formatPercent } from "../../lib/format";
 import { useNetworkStore } from "../../stores/networkStore";
 import { usePrivacyStore } from "../../stores/privacyStore";
 import { useProcessStore } from "../../stores/processStore";
 import { useSystemStore } from "../../stores/systemStore";
 import { ActivityChart } from "./ActivityChart";
+import { RecentAlertsCard } from "./RecentAlertsCard";
 import { ModuleStatusTable } from "./ModuleStatusTable";
 import { ResourceChart } from "./ResourceChart";
 import { SystemOverviewCard } from "./SystemOverviewCard";
@@ -176,18 +177,7 @@ export function DashboardView() {
             </div>
           )}
         </Card>
-        <Card title="Recent security events">
-          <StatePanel variant="planned" title="Security detection arrives in phase 7">
-            Alerts will appear here with the rule that fired, the evidence and an explainable risk
-            score. PortLens does not show sample or placeholder alerts.
-          </StatePanel>
-          <div style={{ marginTop: 12 }}>
-            <StatePanel variant="info" title="Detection is advisory">
-              A risk score prioritises what to look at. It is not proof of malware, and a valid
-              signature is not proof of safety.
-            </StatePanel>
-          </div>
-        </Card>
+        <RecentAlertsCard />
       </div>
     </div>
   );

@@ -741,3 +741,37 @@
   color: var(--pl-warning);
   font-size: var(--pl-text-xs);
 }
+
+/* Security Center: risk score arithmetic */
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pl-text-sm);
+}
+.score-table td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--pl-border);
+  vertical-align: top;
+}
+.score-table td:last-child {
+  width: 48px;
+  text-align: right;
+}
+.score-table__minus {
+  color: var(--pl-success);
+}
+.score-table__total td {
+  border-bottom: 0;
+  font-weight: 600;
+  color: var(--pl-text);
+}
+
+/* Explain this connection */
+.explain-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--pl-text-sm);
+}
+.explain-list li {
+  margin-bottom: 4px;
+}

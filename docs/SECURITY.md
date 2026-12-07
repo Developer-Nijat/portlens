@@ -29,6 +29,13 @@
 - The privacy engine only reads: registry keys are opened with `KEY_READ`, tasks are
   enumerated, shortcut targets are read without launching them. PortLens never enables,
   disables or deletes startup items; the UI points to Windows' own tools for that.
+- The security engine only advises. Alerts never block, kill, quarantine or delete
+  anything; `update_alert` records a decision in the database and nothing else.
+- `explain_connection` takes a connection id from the latest snapshot, not an address or
+  path, and makes no network request (no DNS, WHOIS or geolocation); the remote owner is
+  never claimed.
+- Alert and decision input is validated in Rust (`deny_unknown_fields`, bounded limit and
+  note length, `trustSubject` only together with `dismissed`).
 - The ETW probe enables no provider and reads no event; its session is stopped at once.
 - Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
   and `plugin:window|close` are rejected; `update_settings` with an extra field or an

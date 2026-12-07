@@ -92,6 +92,18 @@ canonical text; enumerations are enforced with `CHECK`.
 - The items present at shutdown seed the privacy engine at the next start, so changes made
   while PortLens was closed are detected.
 
+### Security (phase 7, migration 0005)
+
+- `security_events` gains `subject` (what the alert is about: lower-cased executable path,
+  path + `|protocol|port` for listener rules, or the startup fingerprint), `occurrences`,
+  `last_seen_at` and `signals_json` (`[{"label", "weight"}]`, the score breakdown).
+  A finding for a rule and subject that already has an open or acknowledged alert adds an
+  occurrence to it instead of creating a new row.
+- `alert_suppressions`: rule + subject pairs the user trusted (unique). They are loaded into
+  the security engine at start-up and never raise an alert until removed.
+- At start-up the engine also loads each executable's listening history (first seen, ports
+  listened on) from `processes` and `connections` for SEC-006.
+
 ### Signature cache (phase 4)
 
 - One row per `(file_path, file_hash)`; only the newest row per path is loaded at start-up

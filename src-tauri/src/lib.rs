@@ -51,6 +51,12 @@ pub fn run() {
             commands::privacy::get_startup_inventory,
             commands::privacy::refresh_startup_inventory,
             commands::privacy::get_device_usage,
+            commands::security::get_security_summary,
+            commands::security::list_alerts,
+            commands::security::update_alert,
+            commands::security::list_suppressions,
+            commands::security::remove_suppression,
+            commands::security::explain_connection,
         ])
         .build(tauri::generate_context!());
 

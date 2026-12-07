@@ -12,6 +12,7 @@ use portlens_engines::intel::IntelEngine;
 use portlens_engines::network::NetworkEngine;
 use portlens_engines::privacy::PrivacyEngine;
 use portlens_engines::process::ProcessEngine;
+use portlens_engines::security::{ListenProfile, SecurityEngine};
 use portlens_engines::system::SystemEngine;
 use portlens_storage::{Database, repositories};
 use tracing_appender::non_blocking::WorkerGuard;
@@ -33,6 +34,7 @@ pub struct AppState {
     pub network_error: RwLock<Option<AppError>>,
     pub intel: Arc<IntelEngine>,
     pub privacy: Arc<PrivacyEngine>,
+    pub security: Arc<SecurityEngine>,
     pub settings: RwLock<AppSettings>,
     /// ETW probe result (filled by the maintenance worker; `Err` keeps the reason).
     pub etw: RwLock<Option<Result<EtwStatus, AppError>>>,
@@ -40,6 +42,26 @@ pub struct AppState {
     pub last_retention: RwLock<Option<(i64, RetentionReport)>>,
     scheduler: Mutex<Option<SchedulerHandle>>,
     _log_guard: Option<WorkerGuard>,
+}
+
+/// Loads listening history (SEC-006) and trusted subjects into the security engine.
+fn seed_security(db: &Database, security: &SecurityEngine) {
+    match db.with_conn(|c| repositories::security::listen_profiles(c)) {
+        Ok(rows) => security.seed_profiles(rows.into_iter().map(|(path, first, ports)| {
+            (
+                path,
+                ListenProfile {
+                    first_seen_ms: first,
+                    ports: ports.into_iter().collect(),
+                },
+            )
+        })),
+        Err(e) => tracing::warn!(target: "storage", error = %e, "listening history unreadable"),
+    }
+    match db.with_conn(|c| repositories::security::list_suppressions(c)) {
+        Ok(list) => security.set_trusted(list.into_iter().map(|s| (s.rule, s.subject))),
+        Err(e) => tracing::warn!(target: "storage", error = %e, "trusted subjects unreadable"),
+    }
 }
 
 impl AppState {
@@ -90,6 +112,10 @@ impl AppState {
                 }
             }
         }
+        let security = Arc::new(SecurityEngine::new(started_at_ms));
+        if let Ok(db) = &db {
+            seed_security(db, &security);
+        }
         let system_provider = portlens_platform::system_info_provider();
         let processes = Arc::new(ProcessEngine::new(
             portlens_platform::process_provider(),
@@ -106,6 +132,7 @@ impl AppState {
             network_error: RwLock::new(None),
             intel,
             privacy,
+            security,
             processes,
             process_error: RwLock::new(None),
             settings: RwLock::new(settings),

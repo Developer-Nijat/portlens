@@ -15,40 +15,47 @@ type AppError = { code: ErrorCode; message: string; detail?: string };
 Each command is declared in `src-tauri/build.rs` and granted in
 `src-tauri/capabilities/default.json`. Anything else is denied by Tauri.
 
-| Command                     | Args                        | Returns                      | Notes                                                                                                                                                           |
-| --------------------------- | --------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_app_status`            | none                        | `AppStatus`                  | Version, DB status, privileges, module states                                                                                                                   |
-| `get_system_info`           | none                        | `SystemInfo`                 | OS, hardware, computer name, boot time, elevation                                                                                                               |
-| `get_system_metrics`        | none                        | `SystemMetrics`              | Latest scheduler sample (samples once if none)                                                                                                                  |
-| `get_settings`              | none                        | `AppSettings`                |                                                                                                                                                                 |
-| `update_settings`           | `{ settings: AppSettings }` | `AppSettings`                | Unknown fields rejected; ranges validated in Rust                                                                                                               |
-| `get_process_snapshot`      | none                        | `ProcessSnapshot \| null`    | Latest scheduler snapshot; `null` before the first one                                                                                                          |
-| `get_network_snapshot`      | none                        | `NetworkSnapshot` or `null`  | Latest scheduler snapshot of the TCP/UDP tables                                                                                                                 |
-| `get_port_history`          | `{ protocol, port }`        | `PortHistoryEntry[]`         | Stored listeners/endpoints of a local port, newest first (max 200); `protocol` is `tcp`, `tcp6`, `udp` or `udp6`                                                |
-| `get_executable_infos`      | none                        | `ExecutableInfo[]`           | Cached hash/signature results (no file access)                                                                                                                  |
-| `get_process_executable`    | `{ pid, createdAtMs }`      | `ExecutableInfo`             | Hash + signature of a running instance's executable, checked now if the file changed. Takes a process, never a path                                             |
-| `get_timeline`              | `{ query: TimelineQuery }`  | `TimelineEntry[]`            | Newest first; `limit` 1 to 1000, `search` at most 200 chars, `sinceMs <= beforeMs`, unknown fields rejected. Search is a literal LIKE match (wildcards escaped) |
-| `get_activity_stats`        | `{ hours }`                 | `ActivityBucket[]`           | Hourly counts, oldest first; `hours` 1 to 168                                                                                                                   |
-| `get_startup_inventory`     | none                        | `StartupInventory` or `null` | Startup items with history, source availability, recent changes                                                                                                 |
-| `refresh_startup_inventory` | none                        | `StartupInventory`           | Scans the startup locations now (read-only) and persists changes                                                                                                |
-| `get_device_usage`          | none                        | `DeviceSnapshot` or `null`   | Camera/microphone ConsentStore metadata                                                                                                                         |
-| `get_event_sources`         | none                        | `EventSources`               | Source in use (`snapshot`), ETW probe result, intervals, retention state                                                                                        |
-| `get_process_details`       | `{ pid, createdAtMs }`      | `ProcessDetails`             | Token user, elevation, architecture. `createdAtMs` must match the live instance, else `PL-PROC-002`; access denied returns `Ok` with reasons in `unavailable`   |
+| Command                     | Args                          | Returns                      | Notes                                                                                                                                                           |
+| --------------------------- | ----------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_app_status`            | none                          | `AppStatus`                  | Version, DB status, privileges, module states                                                                                                                   |
+| `get_system_info`           | none                          | `SystemInfo`                 | OS, hardware, computer name, boot time, elevation                                                                                                               |
+| `get_system_metrics`        | none                          | `SystemMetrics`              | Latest scheduler sample (samples once if none)                                                                                                                  |
+| `get_settings`              | none                          | `AppSettings`                |                                                                                                                                                                 |
+| `update_settings`           | `{ settings: AppSettings }`   | `AppSettings`                | Unknown fields rejected; ranges validated in Rust                                                                                                               |
+| `get_process_snapshot`      | none                          | `ProcessSnapshot \| null`    | Latest scheduler snapshot; `null` before the first one                                                                                                          |
+| `get_network_snapshot`      | none                          | `NetworkSnapshot` or `null`  | Latest scheduler snapshot of the TCP/UDP tables                                                                                                                 |
+| `get_port_history`          | `{ protocol, port }`          | `PortHistoryEntry[]`         | Stored listeners/endpoints of a local port, newest first (max 200); `protocol` is `tcp`, `tcp6`, `udp` or `udp6`                                                |
+| `get_executable_infos`      | none                          | `ExecutableInfo[]`           | Cached hash/signature results (no file access)                                                                                                                  |
+| `get_process_executable`    | `{ pid, createdAtMs }`        | `ExecutableInfo`             | Hash + signature of a running instance's executable, checked now if the file changed. Takes a process, never a path                                             |
+| `get_timeline`              | `{ query: TimelineQuery }`    | `TimelineEntry[]`            | Newest first; `limit` 1 to 1000, `search` at most 200 chars, `sinceMs <= beforeMs`, unknown fields rejected. Search is a literal LIKE match (wildcards escaped) |
+| `get_activity_stats`        | `{ hours }`                   | `ActivityBucket[]`           | Hourly counts, oldest first; `hours` 1 to 168                                                                                                                   |
+| `get_startup_inventory`     | none                          | `StartupInventory` or `null` | Startup items with history, source availability, recent changes                                                                                                 |
+| `refresh_startup_inventory` | none                          | `StartupInventory`           | Scans the startup locations now (read-only) and persists changes                                                                                                |
+| `get_device_usage`          | none                          | `DeviceSnapshot` or `null`   | Camera/microphone ConsentStore metadata                                                                                                                         |
+| `get_security_summary`      | none                          | `SecuritySummary`            | Active (open or acknowledged) alerts by severity, time of the newest alert                                                                                      |
+| `list_alerts`               | `{ query: AlertQuery }`       | `SecurityAlert[]`            | `statuses` (empty = all), `minSeverity`, `limit` 1 to 1000; unknown fields rejected                                                                             |
+| `update_alert`              | `{ decision: AlertDecision }` | `SecurityAlert`              | Status plus optional note (max 200 chars); `trustSubject` only with `dismissed`. Records the decision only, changes nothing on the system                       |
+| `list_suppressions`         | none                          | `Suppression[]`              | Trusted rule + subject pairs                                                                                                                                    |
+| `remove_suppression`        | `{ id }`                      | `null`                       | The rule may raise alerts about the subject again                                                                                                               |
+| `explain_connection`        | `{ uid }`                     | `ConnectionExplanation`      | Facts about an open connection of the latest snapshot, by uid (max 512 chars); `PL-NET-002` if it closed. No lookups leave the PC                               |
+| `get_event_sources`         | none                          | `EventSources`               | Source in use (`snapshot`), ETW probe result, intervals, retention state                                                                                        |
+| `get_process_details`       | `{ pid, createdAtMs }`        | `ProcessDetails`             | Token user, elevation, architecture. `createdAtMs` must match the live instance, else `PL-PROC-002`; access denied returns `Ok` with reasons in `unavailable`   |
 
 ## Events (Rust to UI)
 
-| Event                             | Payload          | When                                                                     |
-| --------------------------------- | ---------------- | ------------------------------------------------------------------------ |
-| `portlens://system-metrics`       | `SystemMetrics`  | Every `metricsRefreshSecs`                                               |
-| `portlens://system-metrics-error` | `AppError`       | First failure of a failure streak                                        |
-| `portlens://processes-updated`    | `ProcessSummary` | Every `processRefreshSecs`; the Processes view then fetches the snapshot |
-| `portlens://processes-error`      | `AppError`       | First failure of a failure streak                                        |
-| `portlens://network-updated`      | `NetworkSummary` | Every `networkRefreshSecs`                                               |
-| `portlens://network-error`        | `AppError`       | First failure of a failure streak                                        |
-| `portlens://startup-updated`      | `number`         | After every startup scan (every 60 s); number of changes                 |
-| `portlens://devices-updated`      | `DeviceSnapshot` | When camera/microphone metadata changed (read every 5 s)                 |
-| `portlens://intel-updated`        | `number`         | After new executables were hashed/verified                               |
-| `portlens://settings-changed`     | `AppSettings`    | After `update_settings` succeeds                                         |
+| Event                             | Payload          | When                                                                             |
+| --------------------------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `portlens://system-metrics`       | `SystemMetrics`  | Every `metricsRefreshSecs`                                                       |
+| `portlens://system-metrics-error` | `AppError`       | First failure of a failure streak                                                |
+| `portlens://processes-updated`    | `ProcessSummary` | Every `processRefreshSecs`; the Processes view then fetches the snapshot         |
+| `portlens://processes-error`      | `AppError`       | First failure of a failure streak                                                |
+| `portlens://network-updated`      | `NetworkSummary` | Every `networkRefreshSecs`                                                       |
+| `portlens://network-error`        | `AppError`       | First failure of a failure streak                                                |
+| `portlens://startup-updated`      | `number`         | After every startup scan (every 60 s); number of changes                         |
+| `portlens://devices-updated`      | `DeviceSnapshot` | When camera/microphone metadata changed (read every 5 s)                         |
+| `portlens://intel-updated`        | `number`         | After new executables were hashed/verified                                       |
+| `portlens://security-updated`     | `number`         | After an evaluation stored findings (number of new alerts), and after a decision |
+| `portlens://settings-changed`     | `AppSettings`    | After `update_settings` succeeds                                                 |
 
 ## Error codes
 

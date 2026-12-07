@@ -7,8 +7,12 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use std::collections::HashMap;
+
 use portlens_core::error::AppError;
+use portlens_core::network::{Direction, Protocol};
 use portlens_core::time::now_unix_ms;
+use portlens_engines::security::{ConnKind, ConnObservation, Observation};
 use portlens_storage::repositories;
 use tauri::{AppHandle, Emitter};
 
@@ -153,6 +157,7 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
                         streak.ok();
                         *state.network_error.write() = None;
                         persist_network(&state, &r, now, &mut last_touch);
+                        observe_network(&state, &r, now);
                         emit(&app, events::NETWORK_UPDATED, &r.snapshot.summary);
                     }
                     Err(e) => {
@@ -244,6 +249,16 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
         )
     };
 
+    // Rule evaluation: short interval so alerts follow the observation quickly.
+    let security = {
+        let (app, state) = (app.clone(), state.clone());
+        spawn_periodic(
+            "security",
+            || Duration::from_secs(SECURITY_INTERVAL_SECS),
+            move || run_security(&app, &state, now_unix_ms()),
+        )
+    };
+
     // ETW probe once, then history retention at start-up and every hour.
     let maintenance = {
         let state = state.clone();
@@ -280,6 +295,7 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
             intel,
             startup,
             devices,
+            security,
             maintenance,
         ],
     }
@@ -321,11 +337,110 @@ pub(crate) fn persist_startup(
         repositories::privacy::record_startup(c, &r.inventory.items, &r.changes, now)
     }) {
         tracing::warn!(target: "privacy", error = %e, "startup inventory not saved");
-    } else if !r.changes.is_empty() {
+    }
+    if !r.is_baseline && !r.changes.is_empty() {
+        state
+            .security
+            .observe(r.changes.iter().cloned().map(Observation::Startup));
+    }
+    if !r.changes.is_empty() {
         tracing::info!(target: "privacy", changes = r.changes.len(), "startup changes detected");
     }
 }
 const DAY_MS: i64 = 86_400_000;
+const SECURITY_INTERVAL_SECS: u64 = 5;
+/// Executables hashed per security tick for observations waiting on a signature.
+const SECURITY_SCAN_BUDGET: usize = 5;
+
+/// Queues new outbound TCP connections and new TCP listeners for the security rules.
+/// The baseline is skipped: what was open before PortLens started is not "new".
+fn observe_network(state: &AppState, r: &portlens_engines::network::NetworkRefresh, now: i64) {
+    if r.is_baseline || r.opened.is_empty() {
+        return;
+    }
+    let procs = state.processes.latest();
+    let paths: HashMap<u32, (Option<i64>, &str)> = procs
+        .iter()
+        .flat_map(|s| s.processes.iter())
+        .filter_map(|p| Some((p.pid, (p.created_at_ms, p.executable_path.as_deref()?))))
+        .collect();
+    let obs: Vec<Observation> = r
+        .opened
+        .iter()
+        .filter(|c| matches!(c.protocol, Protocol::Tcp | Protocol::Tcp6) && c.pid != 0)
+        .filter_map(|c| {
+            let kind = if c.is_tcp_listener() {
+                ConnKind::Listen
+            } else if c.direction == Direction::Outbound {
+                ConnKind::Connect
+            } else {
+                return None;
+            };
+            // Only trust the path when the PID still belongs to the same process.
+            let executable_path = paths.get(&c.pid).and_then(|(created, path)| {
+                (c.process_created_at_ms.is_none() || *created == c.process_created_at_ms)
+                    .then(|| (*path).to_string())
+            });
+            Some(Observation::Connection(ConnObservation {
+                kind,
+                fingerprint: c.fingerprint.clone(),
+                protocol: c.protocol,
+                local_address: c.local_address.clone(),
+                local_port: c.local_port,
+                remote_address: c.remote_address.clone(),
+                remote_port: c.remote_port,
+                direction: c.direction,
+                pid: c.pid,
+                process_name: c.process_name.clone(),
+                executable_path,
+                process_created_at_ms: c.process_created_at_ms,
+                observed_at_ms: now,
+            }))
+        })
+        .collect();
+    state.security.observe(obs);
+}
+
+/// Evaluates queued observations, hashing executables the rules wait for, and stores the
+/// findings as alerts.
+fn run_security(app: &AppHandle, state: &AppState, now: i64) {
+    if state.security.pending() == 0 {
+        return;
+    }
+    let lookup = |path: &str| state.intel.cached(path).map(|i| i.signature);
+    let mut eval = state.security.evaluate(now, &lookup);
+    if !eval.awaiting_signature.is_empty() {
+        let fresh = state.intel.scan(
+            eval.awaiting_signature.iter().map(String::as_str),
+            now,
+            SECURITY_SCAN_BUDGET,
+        );
+        if !fresh.is_empty() {
+            persist_intel(state, &fresh);
+            emit(app, events::INTEL_UPDATED, fresh.len());
+            eval.findings
+                .extend(state.security.evaluate(now, &lookup).findings);
+        }
+    }
+    if eval.findings.is_empty() {
+        return;
+    }
+    let Ok(db) = &state.db else { return };
+    match db.with_conn(|c| repositories::security::record_findings(c, &eval.findings)) {
+        Ok(report) => {
+            if !report.created.is_empty() {
+                tracing::info!(
+                    target: "security",
+                    created = report.created.len(),
+                    repeated = report.repeated,
+                    "security alerts raised"
+                );
+            }
+            emit(app, events::SECURITY_UPDATED, report.created.len());
+        }
+        Err(e) => tracing::warn!(target: "security", error = %e, "security alerts not saved"),
+    }
+}
 
 /// Deletes history older than the configured retention, in small batches so the
 /// monitoring workers are never blocked for long.

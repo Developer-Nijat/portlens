@@ -92,10 +92,22 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
       sessions kept in `device_usage`
 - [x] Privacy Monitor view, dashboard KPIs, timeline kinds for startup changes and device use
 
-## Phase 7: Security engine
+## Phase 7: Security engine (done)
 
-- [ ] Rule engine (SEC-001 to SEC-006), evidence, deterministic risk score, explanations
-- [ ] Security Center, alert history, user decisions
+- [x] Rule engine SEC-001 to SEC-006 on observations pushed by the workers: new outbound TCP
+      connections, new TCP listeners (both after the baseline) and startup changes
+- [x] Deterministic risk score: rule base weight plus weighted signals (signature, writable
+      location, loopback-only, verified publisher), clamped to 0-100; severity bands
+- [x] Observations wait up to 5 minutes for the executable's signature (hashed first), so
+      an unsigned program is not missed because hashing was still queued
+- [x] One alert per rule and subject while active; repeats raise its occurrence count; the
+      same finding is raised at most once per 10 minutes
+- [x] User decisions (acknowledge, resolve, dismiss, reopen) with a note; "trust" silences a
+      rule for one subject (program, program + port, or startup entry) until removed
+- [x] Migration 0005 (alert subject, occurrences, signals; `alert_suppressions`)
+- [x] Security Center view, dashboard alerts card, timeline tone by severity
+- [x] "Explain this connection" in the Network Monitor: local facts only (no DNS, WHOIS or
+      geolocation), related alerts and explicit visibility limits
 
 ## Phase 8: Firewall engine
 

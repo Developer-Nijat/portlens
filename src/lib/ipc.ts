@@ -6,9 +6,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import type { ActivityBucket } from "../types/generated/ActivityBucket";
+import type { AlertDecision } from "../types/generated/AlertDecision";
+import type { AlertQuery } from "../types/generated/AlertQuery";
 import type { AppError } from "../types/generated/AppError";
 import type { AppSettings } from "../types/generated/AppSettings";
 import type { AppStatus } from "../types/generated/AppStatus";
+import type { ConnectionExplanation } from "../types/generated/ConnectionExplanation";
 import type { DeviceSnapshot } from "../types/generated/DeviceSnapshot";
 import type { ErrorCode } from "../types/generated/ErrorCode";
 import type { EventSources } from "../types/generated/EventSources";
@@ -20,7 +23,10 @@ import type { Protocol } from "../types/generated/Protocol";
 import type { ProcessDetails } from "../types/generated/ProcessDetails";
 import type { ProcessSnapshot } from "../types/generated/ProcessSnapshot";
 import type { ProcessSummary } from "../types/generated/ProcessSummary";
+import type { SecurityAlert } from "../types/generated/SecurityAlert";
+import type { SecuritySummary } from "../types/generated/SecuritySummary";
 import type { StartupInventory } from "../types/generated/StartupInventory";
+import type { Suppression } from "../types/generated/Suppression";
 import type { SystemInfo } from "../types/generated/SystemInfo";
 import type { SystemMetrics } from "../types/generated/SystemMetrics";
 import type { TimelineEntry } from "../types/generated/TimelineEntry";
@@ -36,6 +42,7 @@ export const EVENTS = {
   intelUpdated: "portlens://intel-updated",
   startupUpdated: "portlens://startup-updated",
   devicesUpdated: "portlens://devices-updated",
+  securityUpdated: "portlens://security-updated",
   settingsChanged: "portlens://settings-changed",
 } as const;
 
@@ -122,6 +129,15 @@ export const commands = {
   refreshStartupInventory: () => call<StartupInventory>("refresh_startup_inventory"),
   /** `null` until camera/microphone metadata was read once. */
   getDeviceUsage: () => call<DeviceSnapshot | null>("get_device_usage"),
+  /** Counts of open and acknowledged alerts by severity. */
+  getSecuritySummary: () => call<SecuritySummary>("get_security_summary"),
+  listAlerts: (query: AlertQuery) => call<SecurityAlert[]>("list_alerts", { query }),
+  /** Records a decision on an alert; changes nothing on the system. */
+  updateAlert: (decision: AlertDecision) => call<SecurityAlert>("update_alert", { decision }),
+  listSuppressions: () => call<Suppression[]>("list_suppressions"),
+  removeSuppression: (id: number) => call<null>("remove_suppression", { id }),
+  /** Plain-language facts about an open connection, by its uid. */
+  explainConnection: (uid: string) => call<ConnectionExplanation>("explain_connection", { uid }),
 };
 
 async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
@@ -140,4 +156,5 @@ export const events = {
   onIntelUpdated: (h: (count: number) => void) => on(EVENTS.intelUpdated, h),
   onStartupUpdated: (h: (changes: number) => void) => on(EVENTS.startupUpdated, h),
   onDevicesUpdated: (h: (s: DeviceSnapshot) => void) => on(EVENTS.devicesUpdated, h),
+  onSecurityUpdated: (h: (created: number) => void) => on(EVENTS.securityUpdated, h),
 };
