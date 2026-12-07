@@ -38,7 +38,7 @@ Dependency rules:
 - **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
   (`commands::blocking`), so the UI thread never waits on a system call.
 - **Scheduler** (`src-tauri/src/scheduler.rs`): one thread per monitoring task (metrics,
-  processes, network, intel, startup, devices, security, maintenance), each with its own interval from settings, so a slow task cannot delay another.
+  processes, network, intel, startup, devices, security, firewall, maintenance), each with its own interval from settings, so a slow task cannot delay another.
   Each pushes an update event and reports errors once per failure streak. Interval changes wake
   the workers through their control channels; shutdown joins them.
 - **Network pipeline**: `NetworkEngine::refresh` reads the TCP/UDP tables, names owners from
@@ -64,6 +64,13 @@ Dependency rules:
   cache, hashes executables that observations wait for (up to 5 per tick, at most 5 minutes
   of waiting), stores findings and emits `security-updated`. Rule logic and the connection
   explanation are pure functions in `portlens-engines` (`security`, `explain`).
+- **Firewall pipeline**: the firewall worker reads profiles and rules every minute
+  (`FirewallEngine::refresh`). A change is `preview` (exact rule kept for 5 minutes) then
+  `create` / `set_enabled` / `remove`: the engine hands one `HelperOp` to the platform,
+  which starts `portlens-fw-helper.exe` elevated and waits for its exit code, then reads
+  the rule back and returns a verified or unverified result. The helper is its own crate
+  (`crates/portlens-fw-helper`) depending only on core and platform; `npm run build:dev`
+  builds it next to the app. Installer packaging of the helper is phase 10.
 - **Engines are the single source of truth**: UI requests read the engine's latest sample
   instead of sampling again, keeping CPU deltas on a regular interval (PRD FR-01).
 - **Failure isolation**: if the database cannot be opened, `AppState.db` holds the error,

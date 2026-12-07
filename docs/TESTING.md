@@ -21,6 +21,29 @@ description and child matching by instance, security model (score arithmetic, or
 trust scope), and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 8 manual verification (performed)
+
+1. Integration tests `tests/windows_firewall.rs` (standard user): three profiles with one
+   in use, 828 rules read, lookup by name, and the helper logic refusing a Windows rule
+   name (`Invalid`) and reporting a missing PortLens rule (`NotFound`) without creating it.
+2. Unit tests: rule building and validation (prefix, absolute `.exe`, wildcards, `..`,
+   one target, loopback and ranges refused), operation encoding, outcome codes, read-back
+   matching; engine with a fake firewall: only a previewed rule can be created, once and
+   within 5 minutes; a declined prompt changes nothing; success without read-back is
+   "not verified"; Windows rules are never sent to the helper; change log storage.
+3. The helper run directly without elevation with a real "create" operation exited with
+   `AccessDenied` (4) and no rule was created (checked with `Get-NetFirewallRule`);
+   malformed or missing arguments exit with `Invalid` (2).
+4. Running app: migration 0006 applied (schema v6); Firewall Manager shows the three
+   profiles (Public in use, all on, inbound block / outbound allow) and 828 rules; the
+   module status reads "828 rules read (0 by PortLens)". Confirmation dialogs for an
+   inbound port, for `svchost.exe` from Processes (with the Windows component warning)
+   and the refusal of `127.0.0.1` (`PL-VAL-001`) were shown and cancelled.
+5. Not performed in this session: approving the administrator prompt to create, disable
+   and remove a rule end to end (it needs an interactive approval on the desktop). The
+   steps after the helper exits (read-back, verification, history) are covered by the
+   engine tests above.
+
 ## Phase 7 manual verification (performed)
 
 1. Unit tests: core risk score, severity bands, writable locations, query and decision
@@ -116,5 +139,6 @@ which only sees the PortLens page.
 ## Planned
 
 - Phase 2 (later): elevated run comparison of access-denied counts.
-- Phase 8: firewall rule create/read/delete against a test executable (elevated test run).
+- Phase 8: approve the administrator prompt to create, disable, enable and remove a rule
+  end to end on a test port, and confirm the read-back.
 - Phase 10: Windows 10 VM run, performance profile, database recovery tests.

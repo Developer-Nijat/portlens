@@ -4,6 +4,8 @@ import { Sidebar } from "../components/layout/Sidebar";
 import { StatusBar } from "../components/layout/StatusBar";
 import { TopBar } from "../components/layout/TopBar";
 import { DashboardView } from "../features/dashboard/DashboardView";
+import { FirewallDialogs } from "../features/firewall/FirewallDialogs";
+import { FirewallView } from "../features/firewall/FirewallView";
 import { NetworkView } from "../features/network/NetworkView";
 import { PlannedView } from "../features/planned/PlannedView";
 import { PortsView } from "../features/ports/PortsView";
@@ -13,6 +15,7 @@ import { SecurityView } from "../features/security/SecurityView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { TimelineView } from "../features/timeline/TimelineView";
 import { events } from "../lib/ipc";
+import { useFirewallStore } from "../stores/firewallStore";
 import { useIntelStore } from "../stores/intelStore";
 import { useNetworkStore } from "../stores/networkStore";
 import { usePrivacyStore } from "../stores/privacyStore";
@@ -45,6 +48,8 @@ function ActiveView({ id }: { id: ViewId }) {
       return <PrivacyView />;
     case "security":
       return <SecurityView />;
+    case "firewall":
+      return <FirewallView />;
     default:
       return <PlannedView view={view} />;
   }
@@ -73,6 +78,10 @@ export function App() {
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));
     void usePrivacyStore
+      .getState()
+      .startLive()
+      .then((off) => (disposed ? off() : cleanups.push(off)));
+    void useFirewallStore
       .getState()
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));
@@ -124,6 +133,7 @@ export function App() {
         </div>
       </main>
       <StatusBar />
+      <FirewallDialogs />
     </div>
   );
 }

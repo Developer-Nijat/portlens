@@ -50,6 +50,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0005_security.sql"),
         destructive: false,
     },
+    Migration {
+        version: 6,
+        name: "firewall",
+        sql: include_str!("../migrations/0006_firewall.sql"),
+        destructive: false,
+    },
 ];
 
 pub fn latest_version() -> u32 {

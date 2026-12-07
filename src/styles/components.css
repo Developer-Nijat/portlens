@@ -775,3 +775,52 @@
 .explain-list li {
   margin-bottom: 4px;
 }
+
+/* Forms inside cards */
+.form-row {
+  margin-bottom: var(--pl-space-4);
+}
+.form-label {
+  display: block;
+  margin-bottom: var(--pl-space-2);
+  font-size: var(--pl-text-sm);
+  color: var(--pl-text-muted);
+}
+
+/* Modal confirmation dialog */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--pl-space-5);
+  background: rgba(3, 8, 18, 0.66);
+}
+.dialog {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: var(--pl-space-5);
+  border: 1px solid var(--pl-border-strong);
+  border-radius: var(--pl-radius-lg);
+  background: var(--pl-surface);
+  box-shadow: var(--pl-shadow);
+}
+.dialog:focus {
+  outline: none;
+}
+.dialog__title {
+  margin: 0 0 var(--pl-space-3);
+  font-size: 16px;
+}
+.dialog__lead {
+  margin-top: 0;
+  font-weight: 600;
+}
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pl-space-2);
+  margin-top: var(--pl-space-5);
+}

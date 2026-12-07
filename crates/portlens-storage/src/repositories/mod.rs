@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod connections;
+pub mod firewall;
 pub mod privacy;
 pub mod processes;
 pub mod security;

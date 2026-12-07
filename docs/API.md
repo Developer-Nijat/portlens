@@ -38,6 +38,13 @@ Each command is declared in `src-tauri/build.rs` and granted in
 | `list_suppressions`         | none                          | `Suppression[]`              | Trusted rule + subject pairs                                                                                                                                    |
 | `remove_suppression`        | `{ id }`                      | `null`                       | The rule may raise alerts about the subject again                                                                                                               |
 | `explain_connection`        | `{ uid }`                     | `ConnectionExplanation`      | Facts about an open connection of the latest snapshot, by uid (max 512 chars); `PL-NET-002` if it closed. No lookups leave the PC                               |
+| `get_firewall_snapshot`     | none                          | `FirewallSnapshot` or `null` | Profiles and every rule from the last read (every 60 s)                                                                                                         |
+| `refresh_firewall`          | none                          | `FirewallSnapshot`           | Reads the firewall now (no privileges needed)                                                                                                                   |
+| `preview_block_rule`        | `{ request: BlockRequest }`   | `RulePreview`                | Builds the exact rule (program by PID + creation time, remote IP, or inbound TCP/UDP port); valid 5 minutes; changes nothing                                    |
+| `apply_block_rule`          | `{ name }`                    | `FirewallChangeResult`       | Creates a previewed rule through the elevated helper (administrator prompt), then reads it back. `PL-FW-001` if declined or denied                              |
+| `set_firewall_rule_enabled` | `{ name, enabled }`           | `FirewallChangeResult`       | PortLens rules only; verified by read-back                                                                                                                      |
+| `remove_firewall_rule`      | `{ name }`                    | `FirewallChangeResult`       | PortLens rules only; verified by read-back                                                                                                                      |
+| `list_firewall_actions`     | none                          | `FirewallActionRecord[]`     | Change log, newest first (max 200)                                                                                                                              |
 | `get_event_sources`         | none                          | `EventSources`               | Source in use (`snapshot`), ETW probe result, intervals, retention state                                                                                        |
 | `get_process_details`       | `{ pid, createdAtMs }`        | `ProcessDetails`             | Token user, elevation, architecture. `createdAtMs` must match the live instance, else `PL-PROC-002`; access denied returns `Ok` with reasons in `unavailable`   |
 
@@ -55,6 +62,7 @@ Each command is declared in `src-tauri/build.rs` and granted in
 | `portlens://devices-updated`      | `DeviceSnapshot` | When camera/microphone metadata changed (read every 5 s)                         |
 | `portlens://intel-updated`        | `number`         | After new executables were hashed/verified                                       |
 | `portlens://security-updated`     | `number`         | After an evaluation stored findings (number of new alerts), and after a decision |
+| `portlens://firewall-updated`     | `number`         | After every firewall read and after a change                                     |
 | `portlens://settings-changed`     | `AppSettings`    | After `update_settings` succeeds                                                 |
 
 ## Error codes

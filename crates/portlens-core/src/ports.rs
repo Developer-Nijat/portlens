@@ -5,6 +5,7 @@
 
 use crate::error::AppResult;
 use crate::events::EtwStatus;
+use crate::firewall::{FirewallRule, HelperOp, HelperOutcome, RawFirewall};
 use crate::network::RawNetworkTables;
 use crate::privacy::{DeviceStatus, RawStartupInventory};
 use crate::process::{ProcessDetails, RawProcess};
@@ -63,4 +64,17 @@ pub trait EtwProbe: Send + Sync {
 pub trait PrivacyProvider: Send + Sync {
     fn startup_inventory(&self) -> RawStartupInventory;
     fn device_usage(&self) -> Vec<DeviceStatus>;
+}
+
+/// Windows Defender Firewall. Reading needs no privileges; changes go through the elevated
+/// helper, which Windows starts only with the user's administrator approval.
+pub trait FirewallProvider: Send + Sync {
+    /// Profile states and every rule.
+    fn read(&self) -> AppResult<RawFirewall>;
+    /// One rule by name; `Ok(None)` when it does not exist.
+    fn rule(&self, name: &str) -> AppResult<Option<FirewallRule>>;
+    /// True when the elevated helper is installed (changes are possible).
+    fn helper_available(&self) -> bool;
+    /// Runs one operation in the elevated helper and waits for it.
+    fn apply_elevated(&self, op: &HelperOp) -> AppResult<HelperOutcome>;
 }

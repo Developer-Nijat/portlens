@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use portlens_core::error::AppError;
 use portlens_core::events::{EtwStatus, SessionAccess};
+use portlens_core::firewall::FirewallSnapshot;
 use portlens_core::network::NetworkSummary;
 use portlens_core::privacy::{Availability, DeviceSnapshot, StartupInventory};
 use portlens_core::process::ProcessSummary;
 use portlens_core::security::SecuritySummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
-use portlens_core::system::{OsInfo, PrivilegeInfo};
+use portlens_core::system::OsInfo;
 use portlens_storage::repositories;
 use tauri::State;
 
@@ -45,7 +46,6 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
             modules: module_statuses(
                 os.as_ref().map(|i| &i.os),
                 database.as_ref(),
-                privileges.as_ref(),
                 processes,
                 network,
                 etw.as_ref().map(|r| r.as_ref()),
@@ -61,6 +61,11 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                         .ok()
                         .and_then(|db| db.with_conn(|c| repositories::security::summary(c)).ok())
                         .as_ref(),
+                ),
+                firewall_status(
+                    state.firewall.latest().as_deref(),
+                    state.firewall.helper_available(),
+                    privileges.is_some_and(|p| p.is_elevated),
                 ),
             ),
             database: database.ok(),
@@ -140,6 +145,60 @@ pub(crate) fn security_status(
     )
 }
 
+/// Firewall engine health: reading needs no privileges; changes need the helper and the
+/// user's administrator approval.
+pub(crate) fn firewall_status(
+    snap: Option<&FirewallSnapshot>,
+    helper_available: bool,
+    elevated: bool,
+) -> (ModuleState, String) {
+    let changes = match (helper_available, elevated) {
+        (false, _) => "changes unavailable: the firewall helper is missing",
+        (true, true) => "changes run through the firewall helper after confirmation",
+        (true, false) => {
+            "changes need a confirmation and the user's administrator approval (separate helper)"
+        }
+    };
+    let Some(s) = snap else {
+        return (
+            ModuleState::Active,
+            format!("Waiting for the first firewall read; {changes}"),
+        );
+    };
+    if s.availability != Availability::Available {
+        return (
+            ModuleState::Degraded,
+            format!(
+                "Firewall state unreadable (PL-FW-001): {}",
+                s.detail.as_deref().unwrap_or("no detail")
+            ),
+        );
+    }
+    let owned = s.rules.iter().filter(|r| r.owned).count();
+    let off: Vec<&str> = s
+        .profiles
+        .iter()
+        .filter(|p| p.enabled == Some(false))
+        .map(|p| p.profile.label())
+        .collect();
+    let profiles = if off.is_empty() {
+        "firewall on for every profile".to_string()
+    } else {
+        format!("firewall off for {}", off.join(", "))
+    };
+    (
+        if helper_available {
+            ModuleState::Active
+        } else {
+            ModuleState::Degraded
+        },
+        format!(
+            "{} rules read ({owned} by PortLens), {profiles}; {changes}",
+            s.rules.len()
+        ),
+    )
+}
+
 /// State of the process engine as seen by the status command.
 pub(crate) enum ProcessHealth<'a> {
     Pending,
@@ -159,12 +218,12 @@ pub(crate) enum NetworkHealth<'a> {
 pub(crate) fn module_statuses(
     os: Result<&OsInfo, &AppError>,
     db: Result<&DatabaseStatus, &AppError>,
-    privileges: Option<&PrivilegeInfo>,
     processes: ProcessHealth<'_>,
     network: NetworkHealth<'_>,
     etw: Option<Result<&EtwStatus, &AppError>>,
     privacy: (ModuleState, String),
     security: (ModuleState, String),
+    firewall: (ModuleState, String),
 ) -> Vec<ModuleStatus> {
     let system = match os {
         Ok(os) if os.is_supported => (
@@ -298,12 +357,6 @@ pub(crate) fn module_statuses(
             Some(Err(e)) => format!("Snapshot comparison; ETW unavailable ({})", e.code),
         },
     );
-    let firewall_note = match privileges {
-        Some(p) if p.is_elevated => "Planned for phase 8.",
-        _ => {
-            "Planned for phase 8. Changing firewall rules will require a separate, user-approved elevation."
-        }
-    };
 
     let m = |id, name: &str, (state, detail): (ModuleState, String), phase| ModuleStatus {
         id,
@@ -321,12 +374,7 @@ pub(crate) fn module_statuses(
         m(ModuleId::Events, "Event engine", events, 5),
         m(ModuleId::Privacy, "Privacy engine", privacy, 6),
         m(ModuleId::Security, "Security engine", security, 7),
-        m(
-            ModuleId::Firewall,
-            "Firewall engine",
-            (ModuleState::Planned, firewall_note.to_string()),
-            8,
-        ),
+        m(ModuleId::Firewall, "Firewall engine", firewall, 8),
     ]
 }
 
@@ -334,7 +382,7 @@ pub(crate) fn module_statuses(
 mod tests {
     use super::*;
     use portlens_core::error::ErrorCode;
-    use portlens_core::system::ElevationType;
+    use portlens_core::system::{ElevationType, PrivilegeInfo};
 
     fn os(build: u32, supported: bool) -> OsInfo {
         OsInfo {
@@ -374,26 +422,23 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Ok(&d),
-            None,
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Events), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Privacy), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Security), ModuleState::Active);
-        {
-            let id = ModuleId::Firewall;
-            assert_eq!(
-                state_of(&list, id),
-                ModuleState::Planned,
-                "{id:?} must not claim to be active"
-            );
-        }
+        assert_eq!(state_of(&list, ModuleId::Firewall), ModuleState::Active);
+        assert!(
+            list.iter().all(|m| m.state != ModuleState::Planned),
+            "every module is built by phase 8"
+        );
     }
 
     #[test]
@@ -420,12 +465,12 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Err(&err),
-            None,
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Unavailable);
         let storage = list.iter().find(|m| m.id == ModuleId::Storage).unwrap();
@@ -440,12 +485,12 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Ok(&d),
-            None,
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Degraded);
     }
@@ -461,15 +506,43 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Ok(&d),
-            Some(&p),
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         let fw = list.iter().find(|m| m.id == ModuleId::Firewall).unwrap();
-        assert!(fw.detail.contains("elevation"));
+        assert!(fw.detail.contains("administrator approval"));
+        assert!(!p.is_elevated);
+    }
+
+    #[test]
+    fn firewall_status_reports_unreadable_state_and_missing_helper() {
+        let failed = FirewallSnapshot {
+            availability: Availability::AccessDenied,
+            detail: Some("denied".into()),
+            profiles: Vec::new(),
+            rules: Vec::new(),
+            unreadable_rules: 0,
+            collected_at_ms: 0,
+        };
+        let (state, detail) = firewall_status(Some(&failed), true, false);
+        assert_eq!(state, ModuleState::Degraded);
+        assert!(detail.contains("PL-FW-001"));
+        let ok = FirewallSnapshot {
+            availability: Availability::Available,
+            detail: None,
+            ..failed
+        };
+        assert_eq!(
+            firewall_status(Some(&ok), true, false).0,
+            ModuleState::Active
+        );
+        let (state, detail) = firewall_status(Some(&ok), false, false);
+        assert_eq!(state, ModuleState::Degraded);
+        assert!(detail.contains("helper is missing"));
     }
 
     fn summary(total: u32, denied: u32) -> ProcessSummary {
@@ -491,12 +564,12 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Ok(&d),
-            None,
             ProcessHealth::Running(&full),
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         assert_eq!(state_of(&list, ModuleId::Processes), ModuleState::Active);
 
@@ -504,12 +577,12 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Ok(&d),
-            None,
             ProcessHealth::Running(&limited),
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         let p = list.iter().find(|m| m.id == ModuleId::Processes).unwrap();
         assert_eq!(p.state, ModuleState::Degraded);
@@ -519,12 +592,12 @@ mod tests {
         let list = module_statuses(
             Ok(&o),
             Ok(&d),
-            None,
             ProcessHealth::Failed(&err),
             NetworkHealth::Pending,
             None,
             privacy_status(None, None),
             security_status(true, None),
+            firewall_status(None, true, false),
         );
         assert_eq!(
             state_of(&list, ModuleId::Processes),

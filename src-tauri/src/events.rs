@@ -22,5 +22,7 @@ pub const DEVICES_UPDATED: &str = "portlens://devices-updated";
 /// Payload: number of alerts created by the evaluation (repeats of an active alert are
 /// counted on that alert). The UI then reloads alerts and the summary.
 pub const SECURITY_UPDATED: &str = "portlens://security-updated";
+/// Payload: number (unused). Emitted after a firewall read or change; the UI reloads.
+pub const FIREWALL_UPDATED: &str = "portlens://firewall-updated";
 /// Payload: `AppSettings`. Emitted after settings were saved.
 pub const SETTINGS_CHANGED: &str = "portlens://settings-changed";

@@ -4,6 +4,7 @@
 pub(crate) mod error;
 pub(crate) mod etw;
 pub(crate) mod file_intel;
+pub(crate) mod firewall;
 pub(crate) mod handle;
 pub(crate) mod network;
 pub(crate) mod privacy;

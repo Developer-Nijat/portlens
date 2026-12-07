@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apply-block-rule"
+description = "Enables the apply_block_rule command without any pre-configured scope."
+commands.allow = ["apply_block_rule"]
+
+[[permission]]
+identifier = "deny-apply-block-rule"
+description = "Denies the apply_block_rule command without any pre-configured scope."
+commands.deny = ["apply_block_rule"]

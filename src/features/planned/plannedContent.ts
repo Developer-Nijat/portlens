@@ -45,16 +45,4 @@ export const PLANNED_CONTENT: Partial<Record<ViewId, PlannedContent>> = {
       "Protected and other users' processes may deny access to a standard user; this is shown, not hidden.",
     ],
   },
-  firewall: {
-    willShow: [
-      "Firewall profile status and rules created by PortLens",
-      "Block application, block remote IP and block local port, each with a confirmation dialog",
-      "Enable, disable and remove PortLens-owned rules, verified by reading back from Windows",
-    ],
-    sources: ["INetFwPolicy2, INetFwRules, INetFwRule (Windows Defender Firewall COM API)"],
-    limits: [
-      "Changing rules requires administrator approval through a narrowly scoped helper.",
-      "PortLens never modifies rules it did not create and never blocks automatically.",
-    ],
-  },
 };

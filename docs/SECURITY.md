@@ -3,8 +3,9 @@
 ## Principles
 
 1. Runs as a standard user by default (`asInvoker`; no admin manifest).
-2. Elevated operations (firewall changes, phase 8) will run in a separate, short-lived helper
-   that accepts only a whitelist of typed operations on PortLens-owned rules.
+2. Elevated operations (firewall changes) run in a separate, short-lived helper
+   (`portlens-fw-helper.exe`) that accepts only a whitelist of typed operations on
+   PortLens-owned rules.
 3. No arbitrary command execution: no shell plugin, no process spawning from IPC input.
 4. No automatic blocking. Every privileged or disruptive action needs explicit confirmation.
 5. All data stays local. No telemetry, no cloud calls, no remote content in the WebView.
@@ -36,6 +37,23 @@
   never claimed.
 - Alert and decision input is validated in Rust (`deny_unknown_fields`, bounded limit and
   note length, `trustSubject` only together with `dismissed`).
+- **Firewall changes**: the app never changes the firewall itself. After the user confirms
+  a previewed rule, it starts the helper with `ShellExecuteExW` and the `runas` verb, so
+  Windows shows its administrator prompt; declining it changes nothing. The helper path is
+  fixed (next to the app executable, never from IPC input) and its only argument is one
+  hex-encoded JSON operation. The helper validates it again and refuses everything except:
+  creating a block rule in the `PortLens` group whose name starts with `PortLens - `, and
+  enabling, disabling or removing a rule that has both. Program rules need an absolute
+  `.exe` path without wildcards or `..`; address rules one canonical IP that is not
+  loopback, multicast or unspecified; port rules TCP or UDP 1-65535, inbound. It runs no
+  other program and reads no file. Rules made by Windows or other software are read-only.
+- `apply_block_rule` takes the name of a rule previewed in the last 5 minutes, not a rule
+  definition: what is created is exactly what the confirmation dialog showed. A program is
+  named by its process instance (PID plus creation time); the path comes from the process
+  snapshot.
+- After every change the rule is read back; a change that does not read back as requested
+  is reported as "not verified", never as success. Every attempt, including declined and
+  failed ones, is kept in `firewall_actions`.
 - The ETW probe enables no provider and reads no event; its session is stopped at once.
 - Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
   and `plugin:window|close` are rejected; `update_settings` with an extra field or an

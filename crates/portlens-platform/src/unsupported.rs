@@ -94,3 +94,23 @@ impl EtwProbe for UnsupportedEtw {
         unsupported()
     }
 }
+
+pub struct UnsupportedFirewall;
+
+impl portlens_core::ports::FirewallProvider for UnsupportedFirewall {
+    fn read(&self) -> AppResult<portlens_core::firewall::RawFirewall> {
+        unsupported()
+    }
+    fn rule(&self, _name: &str) -> AppResult<Option<portlens_core::firewall::FirewallRule>> {
+        unsupported()
+    }
+    fn helper_available(&self) -> bool {
+        false
+    }
+    fn apply_elevated(
+        &self,
+        _op: &portlens_core::firewall::HelperOp,
+    ) -> AppResult<portlens_core::firewall::HelperOutcome> {
+        unsupported()
+    }
+}

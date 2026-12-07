@@ -2444,6 +2444,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "portlens-fw-helper"
+version = "0.1.0"
+dependencies = [
+ "portlens-core",
+ "portlens-platform",
+]
+
+[[package]]
 name = "portlens-platform"
 version = "0.1.0"
 dependencies = [

@@ -13,6 +13,7 @@ import {
 } from "../../lib/format";
 import { useNetworkStore } from "../../stores/networkStore";
 import { commands } from "../../lib/ipc";
+import { useFirewallStore } from "../../stores/firewallStore";
 import { lookupIntel, useIntelStore } from "../../stores/intelStore";
 import { useProcessStore } from "../../stores/processStore";
 import type { AppError } from "../../types/generated/AppError";
@@ -153,6 +154,22 @@ export function ProcessDetailPanel({ process: p, exited, all, onSelect, onClose 
 
       <Section title="Executable">
         <div className="detail-path">{p.executablePath ?? MISSING}</div>
+        {p.executablePath && !exited && (
+          <button
+            type="button"
+            className="btn btn--sm"
+            style={{ marginTop: 8 }}
+            onClick={() =>
+              void useFirewallStore.getState().requestBlock({
+                target: { kind: "application", pid: p.pid, createdAtMs: p.createdAtMs },
+                direction: "outbound",
+                profiles: [],
+              })
+            }
+          >
+            Block network access
+          </button>
+        )}
         {p.executablePath && intel && (
           <>
             <div style={{ margin: "8px 0" }}>

@@ -6,6 +6,7 @@ import { Card } from "../../components/shared/Card";
 import { DataTable, type Column } from "../../components/shared/DataTable";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatClock, formatCompactTime, formatTimestamp } from "../../lib/format";
+import { useFirewallStore } from "../../stores/firewallStore";
 import { useNetworkStore } from "../../stores/networkStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { ConnectionInfo } from "../../types/generated/ConnectionInfo";
@@ -127,6 +128,25 @@ function ConnectionDetail({ c, onClose }: { c: ConnectionInfo; onClose: () => vo
         does not resolve host names and sends nothing off this machine.
       </p>
       <ExplainPanel key={c.uid} uid={c.uid} />
+      {c.remoteAddress &&
+        (c.remoteScope === "public" ||
+          c.remoteScope === "private" ||
+          c.remoteScope === "linkLocal") && (
+          <button
+            type="button"
+            className="btn btn--sm"
+            style={{ marginTop: 8, marginLeft: 8 }}
+            onClick={() =>
+              void useFirewallStore.getState().requestBlock({
+                target: { kind: "remoteAddress", address: c.remoteAddress ?? "" },
+                direction: "outbound",
+                profiles: [],
+              })
+            }
+          >
+            Block this remote address
+          </button>
+        )}
     </Card>
   );
 }

@@ -4,6 +4,7 @@
 //! engines here.
 
 pub mod explain;
+pub mod firewall;
 pub mod intel;
 pub mod network;
 pub mod privacy;

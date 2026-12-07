@@ -249,6 +249,22 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
         )
     };
 
+    // Firewall state: read-only, every minute (changes made elsewhere show up here).
+    let firewall = {
+        let (app, state) = (app.clone(), state.clone());
+        spawn_periodic(
+            "firewall",
+            || Duration::from_secs(FIREWALL_INTERVAL_SECS),
+            move || {
+                let snap = state.firewall.refresh(now_unix_ms());
+                if let Some(d) = &snap.detail {
+                    tracing::warn!(target: "firewall", detail = %d, "firewall read failed");
+                }
+                emit(&app, events::FIREWALL_UPDATED, snap.rules.len());
+            },
+        )
+    };
+
     // Rule evaluation: short interval so alerts follow the observation quickly.
     let security = {
         let (app, state) = (app.clone(), state.clone());
@@ -296,6 +312,7 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
             startup,
             devices,
             security,
+            firewall,
             maintenance,
         ],
     }
@@ -349,6 +366,7 @@ pub(crate) fn persist_startup(
 }
 const DAY_MS: i64 = 86_400_000;
 const SECURITY_INTERVAL_SECS: u64 = 5;
+const FIREWALL_INTERVAL_SECS: u64 = 60;
 /// Executables hashed per security tick for observations waiting on a signature.
 const SECURITY_SCAN_BUDGET: usize = 5;
 

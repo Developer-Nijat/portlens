@@ -8,6 +8,7 @@ use portlens_core::error::AppError;
 use portlens_core::events::{EtwStatus, RetentionReport};
 use portlens_core::settings::AppSettings;
 use portlens_core::time::now_unix_ms;
+use portlens_engines::firewall::FirewallEngine;
 use portlens_engines::intel::IntelEngine;
 use portlens_engines::network::NetworkEngine;
 use portlens_engines::privacy::PrivacyEngine;
@@ -35,6 +36,7 @@ pub struct AppState {
     pub intel: Arc<IntelEngine>,
     pub privacy: Arc<PrivacyEngine>,
     pub security: Arc<SecurityEngine>,
+    pub firewall: Arc<FirewallEngine>,
     pub settings: RwLock<AppSettings>,
     /// ETW probe result (filled by the maintenance worker; `Err` keeps the reason).
     pub etw: RwLock<Option<Result<EtwStatus, AppError>>>,
@@ -133,6 +135,7 @@ impl AppState {
             intel,
             privacy,
             security,
+            firewall: Arc::new(FirewallEngine::new(portlens_platform::firewall_provider())),
             processes,
             process_error: RwLock::new(None),
             settings: RwLock::new(settings),

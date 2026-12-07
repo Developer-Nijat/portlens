@@ -1,0 +1,19 @@
+[package]
+name = "portlens-fw-helper"
+description = "PortLens elevated firewall helper: performs one validated operation on a PortLens rule"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "portlens-fw-helper"
+path = "src/main.rs"
+
+[dependencies]
+portlens-core.workspace = true
+portlens-platform.workspace = true
+
+[lints]
+workspace = true

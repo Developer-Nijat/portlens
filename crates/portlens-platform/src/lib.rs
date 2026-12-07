@@ -87,3 +87,34 @@ pub fn privacy_provider() -> Arc<dyn portlens_core::ports::PrivacyProvider> {
         Arc::new(unsupported::UnsupportedPrivacy)
     }
 }
+
+/// Returns the Windows Defender Firewall adapter for the current platform.
+pub fn firewall_provider() -> Arc<dyn portlens_core::ports::FirewallProvider> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::firewall::WindowsFirewall::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedFirewall)
+    }
+}
+
+/// File name of the elevated firewall helper, expected next to the app executable.
+pub const FIREWALL_HELPER_EXE: &str = "portlens-fw-helper.exe";
+
+/// Performs one firewall operation in the current process. Only the elevated helper calls
+/// this; it refuses anything but PortLens rules.
+pub fn firewall_apply(
+    op: &portlens_core::firewall::HelperOp,
+) -> portlens_core::firewall::HelperOutcome {
+    #[cfg(windows)]
+    {
+        windows::firewall::apply(op)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = op;
+        portlens_core::firewall::HelperOutcome::Failed
+    }
+}

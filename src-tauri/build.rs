@@ -25,6 +25,13 @@ const COMMANDS: &[&str] = &[
     "list_suppressions",
     "remove_suppression",
     "explain_connection",
+    "get_firewall_snapshot",
+    "refresh_firewall",
+    "preview_block_rule",
+    "apply_block_rule",
+    "set_firewall_rule_enabled",
+    "remove_firewall_rule",
+    "list_firewall_actions",
 ];
 
 fn main() {

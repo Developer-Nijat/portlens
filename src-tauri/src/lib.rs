@@ -57,6 +57,13 @@ pub fn run() {
             commands::security::list_suppressions,
             commands::security::remove_suppression,
             commands::security::explain_connection,
+            commands::firewall::get_firewall_snapshot,
+            commands::firewall::refresh_firewall,
+            commands::firewall::preview_block_rule,
+            commands::firewall::apply_block_rule,
+            commands::firewall::set_firewall_rule_enabled,
+            commands::firewall::remove_firewall_rule,
+            commands::firewall::list_firewall_actions,
         ])
         .build(tauri::generate_context!());
 

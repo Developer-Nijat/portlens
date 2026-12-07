@@ -109,11 +109,18 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 - [x] "Explain this connection" in the Network Monitor: local facts only (no DNS, WHOIS or
       geolocation), related alerts and explicit visibility limits
 
-## Phase 8: Firewall engine
+## Phase 8: Firewall engine (done)
 
-- [ ] Firewall status and rule enumeration (read-only, standard user)
-- [ ] Elevated helper with whitelisted operations on PortLens-owned rules only
-- [ ] Confirmation dialogs, verification by reading back from Windows
+- [x] Profile state (in use, on/off, default actions, block-all-inbound) and every rule
+      through `INetFwPolicy2`, read-only as a standard user, refreshed every minute
+- [x] Elevated helper `portlens-fw-helper.exe` started through the Windows administrator
+      prompt; it performs one validated operation: create a PortLens block rule, or
+      enable, disable or remove a rule in the PortLens group. Anything else is refused
+- [x] Block a program (from a running process instance), a remote address or an inbound
+      local port; the exact rule is previewed and must be confirmed within 5 minutes
+- [x] Every change is read back from Windows and reported as verified or not; the change
+      log keeps declined and failed attempts (migration 0006)
+- [x] Firewall Manager view; block actions in Processes, Port Manager and Network Monitor
 
 ## Phase 9: Full integration
 

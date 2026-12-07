@@ -104,6 +104,15 @@ canonical text; enumerations are enforced with `CHECK`.
 - At start-up the engine also loads each executable's listening history (first seen, ports
   listened on) from `processes` and `connections` for SEC-006.
 
+### Firewall (phase 8, migration 0006)
+
+- `firewall_rules` (from schema v1) records each rule PortLens created: name, program,
+  protocol, port, address, direction, profiles, enabled; `previous_state_json` holds the
+  rule as Windows reported it before the last change, `removed_at` is set on removal.
+- `firewall_actions`: one row per requested change (`create`, `enable`, `disable`,
+  `remove`) with the outcome (`verified`, `unverified`, `failed`, `declined`) and the
+  message shown. Not subject to history retention.
+
 ### Signature cache (phase 4)
 
 - One row per `(file_path, file_hash)`; only the newest row per path is loaded at start-up

@@ -28,6 +28,13 @@
     "allow-update-alert",
     "allow-list-suppressions",
     "allow-remove-suppression",
-    "allow-explain-connection"
+    "allow-explain-connection",
+    "allow-get-firewall-snapshot",
+    "allow-refresh-firewall",
+    "allow-preview-block-rule",
+    "allow-apply-block-rule",
+    "allow-set-firewall-rule-enabled",
+    "allow-remove-firewall-rule",
+    "allow-list-firewall-actions"
   ]
 }

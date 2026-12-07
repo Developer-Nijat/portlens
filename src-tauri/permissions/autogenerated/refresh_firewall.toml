@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-refresh-firewall"
+description = "Enables the refresh_firewall command without any pre-configured scope."
+commands.allow = ["refresh_firewall"]
+
+[[permission]]
+identifier = "deny-refresh-firewall"
+description = "Denies the refresh_firewall command without any pre-configured scope."
+commands.deny = ["refresh_firewall"]

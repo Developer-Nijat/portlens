@@ -11,11 +11,15 @@ import type { AlertQuery } from "../types/generated/AlertQuery";
 import type { AppError } from "../types/generated/AppError";
 import type { AppSettings } from "../types/generated/AppSettings";
 import type { AppStatus } from "../types/generated/AppStatus";
+import type { BlockRequest } from "../types/generated/BlockRequest";
 import type { ConnectionExplanation } from "../types/generated/ConnectionExplanation";
 import type { DeviceSnapshot } from "../types/generated/DeviceSnapshot";
 import type { ErrorCode } from "../types/generated/ErrorCode";
 import type { EventSources } from "../types/generated/EventSources";
 import type { ExecutableInfo } from "../types/generated/ExecutableInfo";
+import type { FirewallActionRecord } from "../types/generated/FirewallActionRecord";
+import type { FirewallChangeResult } from "../types/generated/FirewallChangeResult";
+import type { FirewallSnapshot } from "../types/generated/FirewallSnapshot";
 import type { NetworkSnapshot } from "../types/generated/NetworkSnapshot";
 import type { NetworkSummary } from "../types/generated/NetworkSummary";
 import type { PortHistoryEntry } from "../types/generated/PortHistoryEntry";
@@ -23,6 +27,7 @@ import type { Protocol } from "../types/generated/Protocol";
 import type { ProcessDetails } from "../types/generated/ProcessDetails";
 import type { ProcessSnapshot } from "../types/generated/ProcessSnapshot";
 import type { ProcessSummary } from "../types/generated/ProcessSummary";
+import type { RulePreview } from "../types/generated/RulePreview";
 import type { SecurityAlert } from "../types/generated/SecurityAlert";
 import type { SecuritySummary } from "../types/generated/SecuritySummary";
 import type { StartupInventory } from "../types/generated/StartupInventory";
@@ -43,6 +48,7 @@ export const EVENTS = {
   startupUpdated: "portlens://startup-updated",
   devicesUpdated: "portlens://devices-updated",
   securityUpdated: "portlens://security-updated",
+  firewallUpdated: "portlens://firewall-updated",
   settingsChanged: "portlens://settings-changed",
 } as const;
 
@@ -138,6 +144,18 @@ export const commands = {
   removeSuppression: (id: number) => call<null>("remove_suppression", { id }),
   /** Plain-language facts about an open connection, by its uid. */
   explainConnection: (uid: string) => call<ConnectionExplanation>("explain_connection", { uid }),
+  /** `null` until the firewall was read once. */
+  getFirewallSnapshot: () => call<FirewallSnapshot | null>("get_firewall_snapshot"),
+  refreshFirewall: () => call<FirewallSnapshot>("refresh_firewall"),
+  /** Builds the exact rule for confirmation; changes nothing. */
+  previewBlockRule: (request: BlockRequest) => call<RulePreview>("preview_block_rule", { request }),
+  /** Creates a previewed rule by name; Windows asks for administrator approval. */
+  applyBlockRule: (name: string) => call<FirewallChangeResult>("apply_block_rule", { name }),
+  setFirewallRuleEnabled: (name: string, enabled: boolean) =>
+    call<FirewallChangeResult>("set_firewall_rule_enabled", { name, enabled }),
+  removeFirewallRule: (name: string) =>
+    call<FirewallChangeResult>("remove_firewall_rule", { name }),
+  listFirewallActions: () => call<FirewallActionRecord[]>("list_firewall_actions"),
 };
 
 async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
@@ -157,4 +175,5 @@ export const events = {
   onStartupUpdated: (h: (changes: number) => void) => on(EVENTS.startupUpdated, h),
   onDevicesUpdated: (h: (s: DeviceSnapshot) => void) => on(EVENTS.devicesUpdated, h),
   onSecurityUpdated: (h: (created: number) => void) => on(EVENTS.securityUpdated, h),
+  onFirewallUpdated: (h: (n: number) => void) => on(EVENTS.firewallUpdated, h),
 };

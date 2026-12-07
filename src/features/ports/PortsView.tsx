@@ -6,6 +6,7 @@ import { DataTable, type Column } from "../../components/shared/DataTable";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatClock, formatTimestamp } from "../../lib/format";
 import { commands } from "../../lib/ipc";
+import { useFirewallStore } from "../../stores/firewallStore";
 import { lookupIntel, useIntelStore } from "../../stores/intelStore";
 import { useNetworkStore } from "../../stores/networkStore";
 import type { ExecutableInfo } from "../../types/generated/ExecutableInfo";
@@ -167,9 +168,27 @@ function PortHistory({ c }: { c: ConnectionInfo }) {
         )}
       </div>
 
+      <button
+        type="button"
+        className="btn btn--sm"
+        style={{ marginTop: 12 }}
+        onClick={() =>
+          void useFirewallStore.getState().requestBlock({
+            target: {
+              kind: "localPort",
+              protocol: c.protocol === "udp" || c.protocol === "udp6" ? "udp" : "tcp",
+              port: c.localPort,
+            },
+            direction: "inbound",
+            profiles: [],
+          })
+        }
+      >
+        Block inbound connections
+      </button>
       <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
         A firewall rule filters traffic to this port; it does not close the port, and the process
-        can keep or reopen it. Firewall rules arrive in phase 8.
+        can keep or reopen it.
       </p>
     </Card>
   );

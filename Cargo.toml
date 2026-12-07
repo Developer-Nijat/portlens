@@ -6,6 +6,7 @@ members = [
   "crates/portlens-platform",
   "crates/portlens-storage",
   "crates/portlens-engines",
+  "crates/portlens-fw-helper",
 ]
 
 [workspace.package]
