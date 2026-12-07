@@ -21,6 +21,9 @@
   checked by `AppSettings::validate` before persisting.
 - `get_process_details` takes a PID plus the creation time the UI saw, so a reused PID can
   never return another process' token data. It only reads (query-limited access, `TOKEN_QUERY`).
+- `get_process_executable` takes a process instance, not a path: the path comes from the
+  process snapshot, so the UI cannot make PortLens read arbitrary files.
+- Signature checks run with `WTD_UI_NONE` and make no network requests.
 - Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
   and `plugin:window|close` are rejected; `update_settings` with an extra field or an
   out-of-range value is rejected with nothing written.

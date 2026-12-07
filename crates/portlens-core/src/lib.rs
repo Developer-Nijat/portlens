@@ -14,6 +14,7 @@ pub mod network;
 pub mod ports;
 pub mod process;
 pub mod settings;
+pub mod signature;
 pub mod status;
 pub mod system;
 pub mod time;

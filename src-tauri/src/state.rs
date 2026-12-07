@@ -7,6 +7,7 @@ use parking_lot::{Mutex, RwLock};
 use portlens_core::error::AppError;
 use portlens_core::settings::AppSettings;
 use portlens_core::time::now_unix_ms;
+use portlens_engines::intel::IntelEngine;
 use portlens_engines::network::NetworkEngine;
 use portlens_engines::process::ProcessEngine;
 use portlens_engines::system::SystemEngine;
@@ -28,6 +29,7 @@ pub struct AppState {
     pub process_error: RwLock<Option<AppError>>,
     pub network: Arc<NetworkEngine>,
     pub network_error: RwLock<Option<AppError>>,
+    pub intel: Arc<IntelEngine>,
     pub settings: RwLock<AppSettings>,
     scheduler: Mutex<Option<SchedulerHandle>>,
     _log_guard: Option<WorkerGuard>,
@@ -63,6 +65,15 @@ impl AppState {
             Err(_) => AppSettings::default(),
         };
 
+        let intel = Arc::new(IntelEngine::new(portlens_platform::file_intel_provider()));
+        if let Ok(db) = &db {
+            match db.with_conn(|c| repositories::signatures::load_latest(c)) {
+                Ok(entries) => intel.seed(entries),
+                Err(e) => {
+                    tracing::warn!(target: "storage", error = %e, "signature cache unreadable")
+                }
+            }
+        }
         let system_provider = portlens_platform::system_info_provider();
         let processes = Arc::new(ProcessEngine::new(
             portlens_platform::process_provider(),
@@ -77,6 +88,7 @@ impl AppState {
                 processes.clone(),
             )),
             network_error: RwLock::new(None),
+            intel,
             processes,
             process_error: RwLock::new(None),
             settings: RwLock::new(settings),

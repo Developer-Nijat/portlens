@@ -6,7 +6,10 @@ import { DataTable, type Column } from "../../components/shared/DataTable";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatClock, formatTimestamp } from "../../lib/format";
 import { commands } from "../../lib/ipc";
+import { lookupIntel, useIntelStore } from "../../stores/intelStore";
 import { useNetworkStore } from "../../stores/networkStore";
+import type { ExecutableInfo } from "../../types/generated/ExecutableInfo";
+import { SIGNATURE_LABEL, SIGNATURE_TONE } from "../processes/signatureModel";
 import { useUiStore } from "../../stores/uiStore";
 import type { AppError } from "../../types/generated/AppError";
 import type { ConnectionInfo } from "../../types/generated/ConnectionInfo";
@@ -21,6 +24,28 @@ import {
   stateLabel,
   stateTone,
 } from "../network/networkModel";
+
+function publisherColumn(byPath: Record<string, ExecutableInfo>): Column<ConnectionInfo> {
+  return {
+    id: "publisher",
+    header: "Publisher",
+    sortValue: (c) => {
+      const i = lookupIntel(byPath, c.executablePath);
+      return i ? (i.signature.publisher ?? SIGNATURE_LABEL[i.signature.status]) : null;
+    },
+    render: (c) => {
+      const i = lookupIntel(byPath, c.executablePath);
+      if (!i) return <span className="muted">-</span>;
+      return i.signature.publisher ? (
+        <span title={SIGNATURE_LABEL[i.signature.status]}>{i.signature.publisher}</span>
+      ) : (
+        <Badge tone={SIGNATURE_TONE[i.signature.status]}>
+          {SIGNATURE_LABEL[i.signature.status]}
+        </Badge>
+      );
+    },
+  };
+}
 
 const COLUMNS: readonly Column<ConnectionInfo>[] = [
   {
@@ -73,6 +98,7 @@ const COLUMNS: readonly Column<ConnectionInfo>[] = [
 function PortHistory({ c }: { c: ConnectionInfo }) {
   const [history, setHistory] = useState<Loadable<PortHistoryEntry[]>>({ status: "loading" });
   const focusOn = useUiStore((s) => s.focusOn);
+  const intel = useIntelStore((s) => lookupIntel(s.byPath, c.executablePath));
 
   useEffect(() => {
     let alive = true;
@@ -108,7 +134,13 @@ function PortHistory({ c }: { c: ConnectionInfo }) {
         <dt>Executable</dt>
         <dd title={c.executablePath ?? undefined}>{c.executablePath ?? "-"}</dd>
         <dt>Publisher</dt>
-        <dd className="muted">Signature checks arrive in phase 4</dd>
+        <dd>
+          {intel
+            ? (intel.signature.publisher ?? SIGNATURE_LABEL[intel.signature.status])
+            : c.executablePath
+              ? "Not checked yet"
+              : "-"}
+        </dd>
       </dl>
 
       <div className="detail-section">
@@ -153,6 +185,8 @@ export function PortsView() {
 
   useEffect(() => useNetworkStore.getState().watch(), []);
 
+  const byPath = useIntelStore((s) => s.byPath);
+  const columns = useMemo(() => [...COLUMNS, publisherColumn(byPath)], [byPath]);
   const rows = useMemo(() => portBindings(snapshot?.connections ?? []), [snapshot]);
   const current = selected ? rows.find((c) => c.uid === selected || portKey(c) === selected) : null;
 
@@ -186,7 +220,7 @@ export function PortsView() {
         >
           <DataTable
             ariaLabel="Ports"
-            columns={COLUMNS}
+            columns={columns}
             rows={rows}
             rowKey={(c) => c.uid}
             initialSort={{ columnId: "port", direction: "asc" }}

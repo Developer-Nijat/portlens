@@ -38,7 +38,7 @@ Dependency rules:
 - **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
   (`commands::blocking`), so the UI thread never waits on a system call.
 - **Scheduler** (`src-tauri/src/scheduler.rs`): one thread per monitoring task (metrics,
-  processes, network), each with its own interval from settings, so a slow task cannot delay another.
+  processes, network, intel), each with its own interval from settings, so a slow task cannot delay another.
   Each pushes an update event and reports errors once per failure streak. Interval changes wake
   the workers through their control channels; shutdown joins them.
 - **Network pipeline**: `NetworkEngine::refresh` reads the TCP/UDP tables, names owners from

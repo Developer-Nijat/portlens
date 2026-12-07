@@ -2448,6 +2448,7 @@ name = "portlens-platform"
 version = "0.1.0"
 dependencies = [
  "portlens-core",
+ "sha2",
  "tracing",
  "windows",
 ]

@@ -5,6 +5,7 @@
 //! - is listed in `build.rs` and granted in `capabilities/default.json`.
 
 pub mod app;
+pub mod intel;
 pub mod network;
 pub mod processes;
 pub mod settings;

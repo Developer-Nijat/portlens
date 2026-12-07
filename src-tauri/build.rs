@@ -11,6 +11,8 @@ const COMMANDS: &[&str] = &[
     "get_process_details",
     "get_network_snapshot",
     "get_port_history",
+    "get_executable_infos",
+    "get_process_executable",
 ];
 
 fn main() {

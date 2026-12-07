@@ -10,6 +10,7 @@ import { PortsView } from "../features/ports/PortsView";
 import { ProcessesView } from "../features/processes/ProcessesView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { events } from "../lib/ipc";
+import { useIntelStore } from "../stores/intelStore";
 import { useNetworkStore } from "../stores/networkStore";
 import { useProcessStore } from "../stores/processStore";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -52,6 +53,10 @@ export function App() {
     let disposed = false;
     const cleanups: (() => void)[] = [];
     void system.startLive().then((off) => (disposed ? off() : cleanups.push(off)));
+    void useIntelStore
+      .getState()
+      .startLive()
+      .then((off) => (disposed ? off() : cleanups.push(off)));
     void useNetworkStore
       .getState()
       .startLive()

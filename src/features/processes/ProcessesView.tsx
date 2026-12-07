@@ -12,7 +12,9 @@ import {
   formatPercent,
   formatTimestamp,
 } from "../../lib/format";
+import { lookupIntel, useIntelStore } from "../../stores/intelStore";
 import { useProcessStore } from "../../stores/processStore";
+import type { ExecutableInfo } from "../../types/generated/ExecutableInfo";
 import { useUiStore } from "../../stores/uiStore";
 import type { ProcessInfo } from "../../types/generated/ProcessInfo";
 import { ProcessDetailPanel } from "./ProcessDetailPanel";
@@ -25,6 +27,26 @@ import {
   isLimited,
   type AccessFilter,
 } from "./processModel";
+import { SIGNATURE_LABEL, SIGNATURE_TONE, signatureSortValue } from "./signatureModel";
+
+function signatureColumn(byPath: Record<string, ExecutableInfo>): Column<ProcessInfo> {
+  return {
+    id: "signature",
+    header: "Signature",
+    sortValue: (p) => signatureSortValue(lookupIntel(byPath, p.executablePath)),
+    render: (p) => {
+      const info = lookupIntel(byPath, p.executablePath);
+      if (!info) return <span className="muted">{p.executablePath ? "Pending" : "-"}</span>;
+      const s = info.signature;
+      return (
+        <span title={s.publisher ?? SIGNATURE_LABEL[s.status]}>
+          <Badge tone={SIGNATURE_TONE[s.status]}>{SIGNATURE_LABEL[s.status]}</Badge>
+        </span>
+      );
+    },
+    width: 130,
+  };
+}
 
 const COLUMNS: readonly Column<ProcessInfo>[] = [
   {
@@ -52,14 +74,6 @@ const COLUMNS: readonly Column<ProcessInfo>[] = [
     header: "Memory",
     sortValue: (p) => p.workingSetBytes,
     render: (p) => formatBytes(p.workingSetBytes),
-    align: "right",
-    width: 92,
-  },
-  {
-    id: "private",
-    header: "Private",
-    sortValue: (p) => p.privateBytes,
-    render: (p) => formatBytes(p.privateBytes),
     align: "right",
     width: 92,
   },
@@ -108,6 +122,11 @@ export function ProcessesView() {
     setSelected(focused);
   }
 
+  const byPath = useIntelStore((s) => s.byPath);
+  const columns = useMemo(
+    () => [...COLUMNS.slice(0, 2), signatureColumn(byPath), ...COLUMNS.slice(2)],
+    [byPath],
+  );
   const rows = useMemo(() => filterByAccess(snapshot?.processes ?? [], filter), [snapshot, filter]);
   // Keep the panel on the same instance: refresh its live values, or keep the last values
   // with an "exited" note when it disappeared from the snapshot.
@@ -167,7 +186,7 @@ export function ProcessesView() {
         >
           <DataTable
             ariaLabel="Processes"
-            columns={COLUMNS}
+            columns={columns}
             rows={rows}
             rowKey={(p) => p.uid}
             initialSort={{ columnId: "cpu", direction: "desc" }}

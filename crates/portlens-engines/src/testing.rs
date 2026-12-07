@@ -3,8 +3,11 @@
 use parking_lot::Mutex;
 use portlens_core::error::{AppError, AppResult, ErrorCode};
 use portlens_core::network::{ConnectionState, Protocol, RawNetworkTables, RawSocket};
-use portlens_core::ports::{NetworkProvider, ProcessProvider, SystemInfoProvider};
+use portlens_core::ports::{
+    FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
+};
 use portlens_core::process::{ProcessDetails, ProcessStatus, RawProcess};
+use portlens_core::signature::{FileStamp, SignatureInfo, SignatureKind, SignatureStatus};
 use portlens_core::system::{
     CpuArchitecture, CpuTimes, ElevationType, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo,
 };
@@ -229,5 +232,64 @@ impl FakeOwners {
 impl crate::network::OwnerSource for FakeOwners {
     fn owners(&self) -> std::collections::HashMap<u32, crate::network::Owner> {
         self.map.lock().clone()
+    }
+}
+
+/// Content, signature status and mtime of one fake file.
+type FakeFile = (Vec<u8>, SignatureStatus, i64);
+
+/// In-memory files per (case-insensitive) path.
+#[derive(Default)]
+pub(crate) struct FakeFiles {
+    files: Mutex<std::collections::HashMap<String, FakeFile>>,
+    hashes: Mutex<u32>,
+}
+
+impl FakeFiles {
+    pub(crate) fn put(&self, path: &str, content: &[u8], status: SignatureStatus, mtime: i64) {
+        self.files
+            .lock()
+            .insert(path.to_lowercase(), (content.to_vec(), status, mtime));
+    }
+    pub(crate) fn hash_calls(&self) -> u32 {
+        *self.hashes.lock()
+    }
+    fn get(&self, path: &str) -> AppResult<FakeFile> {
+        self.files
+            .lock()
+            .get(&path.to_lowercase())
+            .cloned()
+            .ok_or_else(|| AppError::new(ErrorCode::SystemQueryFailed, "CreateFileW failed"))
+    }
+}
+
+impl FileIntelProvider for FakeFiles {
+    fn stamp(&self, path: &str) -> AppResult<FileStamp> {
+        let (c, _, m) = self.get(path)?;
+        Ok(FileStamp {
+            size: c.len() as u64,
+            modified_ms: m,
+        })
+    }
+    fn sha256(&self, path: &str) -> AppResult<String> {
+        *self.hashes.lock() += 1;
+        let (c, _, _) = self.get(path)?;
+        // Not a real hash: unique per content, 64 hex chars.
+        let mut s = portlens_core::signature::to_hex(&c);
+        s.truncate(64);
+        Ok(format!("{s:0<64}"))
+    }
+    fn verify(&self, path: &str) -> AppResult<SignatureInfo> {
+        let (_, status, _) = self.get(path)?;
+        Ok(SignatureInfo {
+            status,
+            kind: if status == SignatureStatus::Unsigned {
+                SignatureKind::None
+            } else {
+                SignatureKind::Embedded
+            },
+            publisher: (status == SignatureStatus::Valid).then(|| "Test Publisher".to_string()),
+            detail: None,
+        })
     }
 }

@@ -20,6 +20,17 @@ de-duplication, settings validation, privilege descriptions, process access filt
 description and child matching by instance, and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 4 manual verification (performed)
+
+1. Integration tests: SHA-256 known vector; catalog-signed `notepad.exe` is valid with a
+   Microsoft publisher; embedded-signed `msedgewebview2.exe` is valid; a copy with one byte
+   flipped is `invalid` with no publisher; the unsigned test binary is `unsigned`.
+2. Engine tests: cache reused until size/mtime changes, then recomputed with the new verdict;
+   seeded entries are validated; unreadable files retried after 10 minutes; scan budget.
+3. Running app: within about a minute 69 executables were cached (44 embedded, 12 catalog,
+   13 unsigned) and 155 process rows got their SHA-256; `explorer.exe` shows
+   "Signed, Microsoft Windows".
+
 ## Phase 3 manual verification (performed)
 
 1. Network Monitor lists ~130 real TCP/UDP rows with owners; loopback pairs (e.g. `epmd` /
@@ -57,6 +68,5 @@ which only sees the PortLens page.
 ## Planned
 
 - Phase 2 (later): elevated run comparison of access-denied counts.
-- Phase 4: signed vs unsigned test executables; cache invalidation on file change.
 - Phase 8: firewall rule create/read/delete against a test executable (elevated test run).
 - Phase 10: Windows 10 VM run, performance profile, database recovery tests.

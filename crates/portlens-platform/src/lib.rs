@@ -6,7 +6,9 @@
 
 use std::sync::Arc;
 
-use portlens_core::ports::{NetworkProvider, ProcessProvider, SystemInfoProvider};
+use portlens_core::ports::{
+    FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
+};
 
 #[cfg(windows)]
 mod windows;
@@ -47,5 +49,17 @@ pub fn network_provider() -> Arc<dyn NetworkProvider> {
     #[cfg(not(windows))]
     {
         Arc::new(unsupported::UnsupportedNetwork)
+    }
+}
+
+/// Returns the executable hash/signature provider for the current platform.
+pub fn file_intel_provider() -> Arc<dyn FileIntelProvider> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::file_intel::WindowsFileIntel::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedFileIntel)
     }
 }

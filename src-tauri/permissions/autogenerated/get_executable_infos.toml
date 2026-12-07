@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-executable-infos"
+description = "Enables the get_executable_infos command without any pre-configured scope."
+commands.allow = ["get_executable_infos"]
+
+[[permission]]
+identifier = "deny-get-executable-infos"
+description = "Denies the get_executable_infos command without any pre-configured scope."
+commands.deny = ["get_executable_infos"]

@@ -9,6 +9,7 @@ import type { AppError } from "../types/generated/AppError";
 import type { AppSettings } from "../types/generated/AppSettings";
 import type { AppStatus } from "../types/generated/AppStatus";
 import type { ErrorCode } from "../types/generated/ErrorCode";
+import type { ExecutableInfo } from "../types/generated/ExecutableInfo";
 import type { NetworkSnapshot } from "../types/generated/NetworkSnapshot";
 import type { NetworkSummary } from "../types/generated/NetworkSummary";
 import type { PortHistoryEntry } from "../types/generated/PortHistoryEntry";
@@ -26,6 +27,7 @@ export const EVENTS = {
   processesError: "portlens://processes-error",
   networkUpdated: "portlens://network-updated",
   networkError: "portlens://network-error",
+  intelUpdated: "portlens://intel-updated",
   settingsChanged: "portlens://settings-changed",
 } as const;
 
@@ -93,6 +95,11 @@ export const commands = {
     call<ProcessDetails>("get_process_details", { pid, createdAtMs }),
   /** `null` until the first background snapshot has completed. */
   getNetworkSnapshot: () => call<NetworkSnapshot | null>("get_network_snapshot"),
+  /** Cached hash/signature results of every executable checked so far. */
+  getExecutableInfos: () => call<ExecutableInfo[]>("get_executable_infos"),
+  /** Hash/signature of a running process instance's executable (checked now if needed). */
+  getProcessExecutable: (pid: number, createdAtMs: number | null) =>
+    call<ExecutableInfo>("get_process_executable", { pid, createdAtMs }),
   getPortHistory: (protocol: Protocol, port: number) =>
     call<PortHistoryEntry[]>("get_port_history", { protocol, port }),
 };
@@ -110,4 +117,5 @@ export const events = {
   onProcessesError: (h: (e: AppError) => void) => on(EVENTS.processesError, h),
   onNetworkUpdated: (h: (s: NetworkSummary) => void) => on(EVENTS.networkUpdated, h),
   onNetworkError: (h: (e: AppError) => void) => on(EVENTS.networkError, h),
+  onIntelUpdated: (h: (count: number) => void) => on(EVENTS.intelUpdated, h),
 };

@@ -3,6 +3,7 @@
 //! is unit-testable with fakes. Later phases add privacy, security, firewall and event
 //! engines here.
 
+pub mod intel;
 pub mod network;
 pub mod process;
 pub mod system;

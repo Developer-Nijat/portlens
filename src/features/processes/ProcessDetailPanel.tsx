@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Badge } from "../../components/shared/Badge";
 import { Card } from "../../components/shared/Card";
@@ -12,7 +12,11 @@ import {
   formatTimestamp,
 } from "../../lib/format";
 import { useNetworkStore } from "../../stores/networkStore";
+import { commands } from "../../lib/ipc";
+import { lookupIntel, useIntelStore } from "../../stores/intelStore";
 import { useProcessStore } from "../../stores/processStore";
+import type { AppError } from "../../types/generated/AppError";
+import { KIND_LABEL, SIGNATURE_HELP, SIGNATURE_LABEL, SIGNATURE_TONE } from "./signatureModel";
 import { useUiStore } from "../../stores/uiStore";
 import {
   PROTOCOL_LABEL,
@@ -80,6 +84,25 @@ export function ProcessDetailPanel({ process: p, exited, all, onSelect, onClose 
   }, [p.uid, exited, loadDetails]);
 
   const children = childrenOf(all, p);
+  const intel = useIntelStore((s) => lookupIntel(s.byPath, p.executablePath));
+  const [intelError, setIntelError] = useState<AppError | null>(null);
+  useEffect(() => {
+    if (exited || !p.executablePath) return;
+    let alive = true;
+    commands
+      .getProcessExecutable(p.pid, p.createdAtMs)
+      .then((info) => {
+        if (!alive) return;
+        useIntelStore.getState().put(info);
+        setIntelError(null);
+      })
+      .catch((e: unknown) => alive && setIntelError(e as AppError));
+    return () => {
+      alive = false;
+    };
+    // Once per instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.uid, exited]);
   const network = useNetworkStore((s) => s.snapshot);
   const focusOn = useUiStore((s) => s.focusOn);
   useEffect(() => useNetworkStore.getState().watch(), []);
@@ -130,9 +153,41 @@ export function ProcessDetailPanel({ process: p, exited, all, onSelect, onClose 
 
       <Section title="Executable">
         <div className="detail-path">{p.executablePath ?? MISSING}</div>
-        <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-          SHA-256 and Authenticode signature checks arrive in phase 4.
-        </p>
+        {p.executablePath && intel && (
+          <>
+            <div style={{ margin: "8px 0" }}>
+              <Badge tone={SIGNATURE_TONE[intel.signature.status]}>
+                {SIGNATURE_LABEL[intel.signature.status]}
+              </Badge>
+            </div>
+            <dl className="kv">
+              <dt>Publisher</dt>
+              <dd title={intel.signature.publisher ?? undefined}>
+                {intel.signature.publisher ?? MISSING}
+              </dd>
+              <dt>Signed via</dt>
+              <dd>{KIND_LABEL[intel.signature.kind]}</dd>
+              <dt>SHA-256</dt>
+              <dd className="mono" title={intel.sha256 ?? undefined} style={{ userSelect: "text" }}>
+                {intel.sha256 ?? MISSING}
+              </dd>
+              <dt>File size</dt>
+              <dd>{formatBytes(intel.sizeBytes)}</dd>
+              <dt>Modified</dt>
+              <dd>{formatTimestamp(intel.modifiedAtMs)}</dd>
+              <dt>Checked</dt>
+              <dd>{formatTimestamp(intel.checkedAtMs)}</dd>
+            </dl>
+            <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
+              {SIGNATURE_HELP[intel.signature.status]}
+              {intel.signature.detail ? ` (${intel.signature.detail})` : ""}
+            </p>
+          </>
+        )}
+        {p.executablePath && !intel && !intelError && (
+          <p className="muted">Hashing and verifying the signature</p>
+        )}
+        {intelError && <ErrorPanel error={intelError} />}
       </Section>
 
       <Section title="Resources">

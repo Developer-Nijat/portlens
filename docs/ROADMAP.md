@@ -50,10 +50,17 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 - [x] Network Monitor (filters, detail, recent events), Port Manager (history, process link),
       process detail network section, dashboard KPIs, module status
 
-## Phase 4: Process intelligence
+## Phase 4: Process intelligence (done)
 
-- [ ] SHA-256 and `WinVerifyTrust`, publisher, signature cache with invalidation
-- [ ] Associated connections in the process detail panel
+- [x] SHA-256 of executables (streamed, 512 MiB limit)
+- [x] Authenticode: embedded signature, then Windows catalog; no online revocation check
+- [x] Publisher from the signer certificate
+- [x] Signature cache (memory + `signature_cache`), invalidated by size/mtime change,
+      keyed by path + hash so a modified file never reuses the old verdict
+- [x] Budgeted background scan of running executables; `processes.sha256` filled in
+- [x] On-demand check by process instance (IPC never takes a file path)
+- [x] Signature column, executable details, publisher in Port Manager
+- [x] Process resource metrics and associated connections (delivered in phases 2 and 3)
 
 ## Phase 5: Event engine
 

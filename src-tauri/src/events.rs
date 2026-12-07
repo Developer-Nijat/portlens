@@ -13,5 +13,7 @@ pub const PROCESSES_ERROR: &str = "portlens://processes-error";
 pub const NETWORK_UPDATED: &str = "portlens://network-updated";
 /// Payload: `AppError`. Emitted when the TCP/UDP tables cannot be read (once per streak).
 pub const NETWORK_ERROR: &str = "portlens://network-error";
+/// Payload: number of executables newly hashed/verified. The UI then reloads the map.
+pub const INTEL_UPDATED: &str = "portlens://intel-updated";
 /// Payload: `AppSettings`. Emitted after settings were saved.
 pub const SETTINGS_CHANGED: &str = "portlens://settings-changed";

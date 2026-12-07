@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { commands } from "../../lib/ipc";
 
+import { useIntelStore } from "../../stores/intelStore";
 import { useProcessStore } from "../../stores/processStore";
 import { proc, snapshotOf } from "./fixtures";
 import { ProcessesView } from "./ProcessesView";
@@ -102,5 +103,25 @@ describe("ProcessesView", () => {
     expect(screen.getByText(/^Paused/)).toBeTruthy();
     const table = screen.getByRole("table", { name: "Processes" });
     expect(within(table).getByText("notepad.exe")).toBeTruthy();
+  });
+  it("shows the signature verdict from the intel cache", () => {
+    const path = parent.executablePath ?? "";
+    useIntelStore.setState({
+      byPath: {
+        [path.toLowerCase()]: {
+          path,
+          sha256: "a".repeat(64),
+          sizeBytes: 1,
+          modifiedAtMs: 1,
+          signature: { status: "unsigned", kind: "none", publisher: null, detail: null },
+          checkedAtMs: 1,
+        },
+      },
+    });
+    render(<ProcessesView />);
+    const table = screen.getByRole("table", { name: "Processes" });
+    expect(within(table).getByText("Unsigned")).toBeTruthy();
+    expect(within(table).getAllByText("Pending").length).toBeGreaterThan(0);
+    useIntelStore.setState({ byPath: {} });
   });
 });

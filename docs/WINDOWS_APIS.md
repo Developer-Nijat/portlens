@@ -2,26 +2,30 @@
 
 ## In use
 
-| Data                        | API                                                                                                    | Admin     | Notes                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ | --------- | -------------------------------------------------------------------------------- |
-| OS version, edition         | `RegGetValueW` on `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`                                  | No        | Typed reads (`RRF_RT_REG_SZ`/`DWORD`); a type mismatch is reported, not misread  |
-| Architecture                | `GetNativeSystemInfo`                                                                                  | No        | Native view, correct under WOW64                                                 |
-| Logical processors          | `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`                                                        | No        | Counts >64 CPUs; falls back to `SYSTEM_INFO.dwNumberOfProcessors`                |
-| Physical memory             | `GlobalMemoryStatusEx`                                                                                 | No        |                                                                                  |
-| CPU utilisation             | `GetSystemTimes` (two samples)                                                                         | No        | Kernel time includes idle: busy = (kernel + user - idle) / (kernel + user)       |
-| Uptime / boot time          | `GetTickCount64`                                                                                       | No        | Boot time = now - uptime                                                         |
-| Computer name               | `GetComputerNameExW(ComputerNameDnsHostname)`                                                          | No        | Optional: `None` if unavailable                                                  |
-| Elevation state             | `OpenProcessToken` + `GetTokenInformation(TokenElevation, TokenElevationType)`                         | No        |                                                                                  |
-| Process list (2)            | `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)`, `Process32FirstW/NextW`                                | No        | Name, PID, parent PID, thread count for every process, including denied ones     |
-| Process handle (2)          | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`                                                       | Sometimes | `ERROR_ACCESS_DENIED` -> "Access denied"; `ERROR_INVALID_PARAMETER` -> exited    |
-| Creation time, CPU time (2) | `GetProcessTimes`                                                                                      | Sometimes | A nonzero exit time means exited (a handle can keep an exited process queryable) |
-| Executable path (2)         | `QueryFullProcessImageNameW`                                                                           | Sometimes | Buffer grows to 32768 chars on `ERROR_INSUFFICIENT_BUFFER`                       |
-| Memory (2)                  | `GetProcessMemoryInfo(PROCESS_MEMORY_COUNTERS_EX)`                                                     | Sometimes | Working set and private bytes                                                    |
-| Handles, session (2)        | `GetProcessHandleCount`, `ProcessIdToSessionId`                                                        | Sometimes |                                                                                  |
-| User, elevation (2)         | `OpenProcessToken(TOKEN_QUERY)`, `GetTokenInformation(TokenUser, TokenElevation)`, `LookupAccountSidW` | Sometimes | On demand only (detail panel)                                                    |
-| TCP table (3)               | `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_ALL)`, `AF_INET` + `AF_INET6`                                 | No        | Growing buffer with retries; ports/addresses converted from network byte order   |
-| UDP table (3)               | `GetExtendedUdpTable(UDP_TABLE_OWNER_PID)`, `AF_INET` + `AF_INET6`                                     | No        | Endpoints only: no peer, no state                                                |
-| Architecture (2)            | `IsWow64Process2`                                                                                      | Sometimes | On demand; `IMAGE_FILE_MACHINE_UNKNOWN` means native                             |
+| Data                        | API                                                                                                                                                  | Admin     | Notes                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| OS version, edition         | `RegGetValueW` on `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`                                                                                | No        | Typed reads (`RRF_RT_REG_SZ`/`DWORD`); a type mismatch is reported, not misread  |
+| Architecture                | `GetNativeSystemInfo`                                                                                                                                | No        | Native view, correct under WOW64                                                 |
+| Logical processors          | `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`                                                                                                      | No        | Counts >64 CPUs; falls back to `SYSTEM_INFO.dwNumberOfProcessors`                |
+| Physical memory             | `GlobalMemoryStatusEx`                                                                                                                               | No        |                                                                                  |
+| CPU utilisation             | `GetSystemTimes` (two samples)                                                                                                                       | No        | Kernel time includes idle: busy = (kernel + user - idle) / (kernel + user)       |
+| Uptime / boot time          | `GetTickCount64`                                                                                                                                     | No        | Boot time = now - uptime                                                         |
+| Computer name               | `GetComputerNameExW(ComputerNameDnsHostname)`                                                                                                        | No        | Optional: `None` if unavailable                                                  |
+| Elevation state             | `OpenProcessToken` + `GetTokenInformation(TokenElevation, TokenElevationType)`                                                                       | No        |                                                                                  |
+| Process list (2)            | `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)`, `Process32FirstW/NextW`                                                                              | No        | Name, PID, parent PID, thread count for every process, including denied ones     |
+| Process handle (2)          | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`                                                                                                     | Sometimes | `ERROR_ACCESS_DENIED` -> "Access denied"; `ERROR_INVALID_PARAMETER` -> exited    |
+| Creation time, CPU time (2) | `GetProcessTimes`                                                                                                                                    | Sometimes | A nonzero exit time means exited (a handle can keep an exited process queryable) |
+| Executable path (2)         | `QueryFullProcessImageNameW`                                                                                                                         | Sometimes | Buffer grows to 32768 chars on `ERROR_INSUFFICIENT_BUFFER`                       |
+| Memory (2)                  | `GetProcessMemoryInfo(PROCESS_MEMORY_COUNTERS_EX)`                                                                                                   | Sometimes | Working set and private bytes                                                    |
+| Handles, session (2)        | `GetProcessHandleCount`, `ProcessIdToSessionId`                                                                                                      | Sometimes |                                                                                  |
+| User, elevation (2)         | `OpenProcessToken(TOKEN_QUERY)`, `GetTokenInformation(TokenUser, TokenElevation)`, `LookupAccountSidW`                                               | Sometimes | On demand only (detail panel)                                                    |
+| TCP table (3)               | `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_ALL)`, `AF_INET` + `AF_INET6`                                                                               | No        | Growing buffer with retries; ports/addresses converted from network byte order   |
+| UDP table (3)               | `GetExtendedUdpTable(UDP_TABLE_OWNER_PID)`, `AF_INET` + `AF_INET6`                                                                                   | No        | Endpoints only: no peer, no state                                                |
+| Architecture (2)            | `IsWow64Process2`                                                                                                                                    | Sometimes | On demand; `IMAGE_FILE_MACHINE_UNKNOWN` means native                             |
+| Signature (4)               | `WinVerifyTrust(WINTRUST_ACTION_GENERIC_VERIFY_V2)`, `WTD_UI_NONE`, `WTD_REVOKE_NONE`, `WTD_CACHE_ONLY_URL_RETRIEVAL`                                | No        | Embedded first; `TRUST_E_NOSIGNATURE` falls back to catalogs                     |
+| Catalog (4)                 | `CryptCATAdminAcquireContext2(SHA256)`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash`, `CryptCATCatalogInfoFromContext` | No        | Most built-in Windows binaries are catalog-signed                                |
+| Publisher (4)               | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `CertGetNameStringW(CERT_NAME_SIMPLE_DISPLAY_TYPE)`                               | No        |                                                                                  |
+| SHA-256 (4)                 | `sha2` crate over a streamed `ReadFile`                                                                                                              | No        |                                                                                  |
 
 ### Known Windows quirks handled
 
@@ -35,7 +39,6 @@
 
 | Phase | Data              | API                                                            | Admin               |
 | ----- | ----------------- | -------------------------------------------------------------- | ------------------- |
-| 4     | Signatures        | `WinVerifyTrust` (+ SHA-256 hashing, cached)                   | No                  |
 | 5     | Events            | ETW (provider-dependent), snapshot diffing as primary          | Depends on provider |
 | 6     | Startup           | Registry Run/RunOnce, Startup folders, Task Scheduler metadata | Source-dependent    |
 | 6     | Camera/microphone | `CapabilityAccessManager\ConsentStore` registry metadata       | Source-dependent    |
@@ -54,6 +57,11 @@
 - **TIME_WAIT** rows have no owner (PID 0) in Windows; PortLens keeps the original owner
   when it saw the connection before, otherwise shows "No owner".
 - No reverse DNS or geo-IP lookups are made: addresses stay on the machine.
+- **Signatures**: revocation is checked only against locally cached data (no network), so a
+  recently revoked certificate can still show as valid. The cache is invalidated by file
+  size or last-write time; a file altered while preserving both is re-checked only when the
+  stamp changes. Files the user cannot read show "Not readable" and are retried every 10 min.
+  A valid signature identifies the publisher; it is not proof that a program is safe.
 - A **firewall rule** filters traffic; it does not close a port.
 - **Process access**: protected processes and other users' processes deny
   `PROCESS_QUERY_LIMITED_INFORMATION` to a standard user (on a typical Windows 11 machine

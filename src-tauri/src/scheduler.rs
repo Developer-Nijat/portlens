@@ -140,7 +140,7 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
     };
 
     let network = {
-        let interval_state = state.clone();
+        let (app, state, interval_state) = (app.clone(), state.clone(), state.clone());
         let mut streak = FailureStreak { failing: false };
         let mut last_touch = 0i64;
         spawn_periodic(
@@ -164,8 +164,33 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
         )
     };
 
+    // Hashes/verifies executables of running processes in small batches.
+    let intel = {
+        let (app, state) = (app.clone(), state.clone());
+        spawn_periodic(
+            "intel",
+            || Duration::from_secs(INTEL_INTERVAL_SECS),
+            move || {
+                let Some(snap) = state.processes.latest() else {
+                    return;
+                };
+                let now = now_unix_ms();
+                let paths = snap
+                    .processes
+                    .iter()
+                    .filter_map(|p| p.executable_path.as_deref());
+                let fresh = state.intel.scan(paths, now, INTEL_BUDGET);
+                if fresh.is_empty() {
+                    return;
+                }
+                persist_intel(&state, &fresh);
+                emit(&app, events::INTEL_UPDATED, fresh.len());
+            },
+        )
+    };
+
     SchedulerHandle {
-        workers: vec![metrics, processes, network],
+        workers: vec![metrics, processes, network, intel],
     }
 }
 
@@ -188,6 +213,20 @@ fn persist_processes(state: &AppState, r: &portlens_engines::process::ProcessRef
     });
     if let Err(e) = result {
         tracing::warn!(target: "processes", error = %e, "process history not saved");
+    }
+}
+
+const INTEL_INTERVAL_SECS: u64 = 4;
+/// Executables hashed per tick; a cold start covers ~150 files in about a minute.
+const INTEL_BUDGET: usize = 10;
+
+pub(crate) fn persist_intel(
+    state: &AppState,
+    entries: &[portlens_core::signature::ExecutableInfo],
+) {
+    let Ok(db) = &state.db else { return };
+    if let Err(e) = db.with_conn(|c| repositories::signatures::upsert(c, entries)) {
+        tracing::warn!(target: "intel", error = %e, "signature cache not saved");
     }
 }
 

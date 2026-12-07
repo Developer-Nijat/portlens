@@ -6,6 +6,7 @@
 use crate::error::AppResult;
 use crate::network::RawNetworkTables;
 use crate::process::{ProcessDetails, RawProcess};
+use crate::signature::{FileStamp, SignatureInfo};
 use crate::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
 
 /// Read-only access to machine-level information. Implementations must report
@@ -37,4 +38,15 @@ pub trait ProcessProvider: Send + Sync {
 /// listed in `unavailable`; the call fails only when no table could be read.
 pub trait NetworkProvider: Send + Sync {
     fn sockets(&self) -> AppResult<RawNetworkTables>;
+}
+
+/// File facts for executables. Reads only; never executes or modifies the file.
+pub trait FileIntelProvider: Send + Sync {
+    /// Size and last-write time.
+    fn stamp(&self, path: &str) -> AppResult<FileStamp>;
+    /// Lower-case hex SHA-256 of the file content.
+    fn sha256(&self, path: &str) -> AppResult<String>;
+    /// Authenticode status (embedded signature, then Windows catalog). Revocation is not
+    /// checked online: no network request is made.
+    fn verify(&self, path: &str) -> AppResult<SignatureInfo>;
 }

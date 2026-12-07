@@ -66,6 +66,13 @@ canonical text; enumerations are enforced with `CHECK`.
   when `process_id` is NULL (creation time hidden from a standard user).
 - TCP listeners opening/closing are also written to `process_events`.
 
+### Signature cache (phase 4)
+
+- One row per `(file_path, file_hash)`; only the newest row per path is loaded at start-up
+  and reused only while size and mtime still match the file. Results without a hash
+  (unreadable files) are not stored. `status` holds `<status>:<embedded|catalog|none>`.
+- Writing a result also fills `processes.sha256` for running rows of that path.
+
 Foreign keys from history tables use `ON DELETE SET NULL`, so retention cleanup of old
 processes never cascades into deleting security history.
 

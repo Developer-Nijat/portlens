@@ -2,8 +2,11 @@
 
 use portlens_core::error::{AppError, AppResult, ErrorCode};
 use portlens_core::network::RawNetworkTables;
-use portlens_core::ports::{NetworkProvider, ProcessProvider, SystemInfoProvider};
+use portlens_core::ports::{
+    FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
+};
 use portlens_core::process::{ProcessDetails, RawProcess};
+use portlens_core::signature::{FileStamp, SignatureInfo};
 use portlens_core::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
 
 pub struct UnsupportedSystemInfo;
@@ -54,6 +57,20 @@ pub struct UnsupportedNetwork;
 
 impl NetworkProvider for UnsupportedNetwork {
     fn sockets(&self) -> AppResult<RawNetworkTables> {
+        unsupported()
+    }
+}
+
+pub struct UnsupportedFileIntel;
+
+impl FileIntelProvider for UnsupportedFileIntel {
+    fn stamp(&self, _path: &str) -> AppResult<FileStamp> {
+        unsupported()
+    }
+    fn sha256(&self, _path: &str) -> AppResult<String> {
+        unsupported()
+    }
+    fn verify(&self, _path: &str) -> AppResult<SignatureInfo> {
         unsupported()
     }
 }
