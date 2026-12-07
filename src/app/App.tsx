@@ -7,12 +7,14 @@ import { DashboardView } from "../features/dashboard/DashboardView";
 import { NetworkView } from "../features/network/NetworkView";
 import { PlannedView } from "../features/planned/PlannedView";
 import { PortsView } from "../features/ports/PortsView";
+import { PrivacyView } from "../features/privacy/PrivacyView";
 import { ProcessesView } from "../features/processes/ProcessesView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { TimelineView } from "../features/timeline/TimelineView";
 import { events } from "../lib/ipc";
 import { useIntelStore } from "../stores/intelStore";
 import { useNetworkStore } from "../stores/networkStore";
+import { usePrivacyStore } from "../stores/privacyStore";
 import { useProcessStore } from "../stores/processStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useSystemStore } from "../stores/systemStore";
@@ -37,6 +39,8 @@ function ActiveView({ id }: { id: ViewId }) {
       return <SettingsView />;
     case "timeline":
       return <TimelineView />;
+    case "privacy":
+      return <PrivacyView />;
     default:
       return <PlannedView view={view} />;
   }
@@ -61,6 +65,10 @@ export function App() {
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));
     void useNetworkStore
+      .getState()
+      .startLive()
+      .then((off) => (disposed ? off() : cleanups.push(off)));
+    void usePrivacyStore
       .getState()
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));

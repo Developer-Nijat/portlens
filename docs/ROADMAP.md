@@ -77,10 +77,20 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
       reported as new; owner backfill for sockets opened before the process snapshot saw
       their process
 
-## Phase 6: Privacy engine
+## Phase 6: Privacy engine (done)
 
-- [ ] Startup adapters (Run, RunOnce, Startup folders, Scheduled Tasks metadata)
-- [ ] Camera/microphone ConsentStore metadata with availability states
+- [x] Startup adapters: Run/RunOnce (HKCU, HKLM 64-bit and WOW6432Node), Startup folders
+      (shortcut targets resolved), Task Scheduler tasks with a logon or boot trigger
+- [x] Enabled state from `StartupApproved` (registry, folders) and the task flag
+- [x] Each source reports its availability (read, not present, access denied, failed); an
+      unreadable source never makes its items look removed
+- [x] Change detection (added, removed, changed command), including changes made while
+      PortLens was not running; history in `startup_items` / `startup_events`
+- [x] Publisher and signature of startup executables (background hashing/verification)
+- [x] Camera/microphone ConsentStore metadata: per-app last session, user and device
+      setting, "in use"; sessions whose program is no longer running are marked stale;
+      sessions kept in `device_usage`
+- [x] Privacy Monitor view, dashboard KPIs, timeline kinds for startup changes and device use
 
 ## Phase 7: Security engine
 

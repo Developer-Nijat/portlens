@@ -57,21 +57,6 @@ export const PLANNED_CONTENT: Partial<Record<ViewId, PlannedContent>> = {
       "Protected and other users' processes may deny access to a standard user; this is shown, not hidden.",
     ],
   },
-  privacy: {
-    willShow: [
-      "Startup items from Run/RunOnce keys, Startup folders and selected Scheduled Tasks",
-      "Camera and microphone usage metadata recorded by Windows",
-      "Availability status for every source",
-    ],
-    sources: [
-      "Registry (Run, RunOnce, CapabilityAccessManager ConsentStore)",
-      "Startup folders",
-      "Task Scheduler",
-    ],
-    limits: [
-      "Windows has no public API for universal real-time camera/microphone monitoring. This view is best-effort and shows 'Limited visibility' when data is missing.",
-    ],
-  },
   firewall: {
     willShow: [
       "Firewall profile status and rules created by PortLens",

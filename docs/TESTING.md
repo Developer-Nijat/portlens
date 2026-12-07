@@ -20,6 +20,21 @@ de-duplication, settings validation, privilege descriptions, process access filt
 description and child matching by instance, and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 6 manual verification (performed)
+
+1. Integration tests `tests/windows_privacy.rs`: every startup source reports a status,
+   HKCU Run is readable, counts match entries, all tasks carry a logon/boot trigger; both
+   devices are reported and only apps with usage data are listed. `regkey` unit tests read
+   real values and subkeys and report a missing key as not found.
+2. Engine tests: first scan is a silent baseline; added/removed/modified detection;
+   seeded state reports changes made while not running; an unreadable source never
+   produces removals. Core tests: command splitting, stale in-use reconciliation.
+3. Running app (standard user): 72 startup items (17 registry, 2 folder, 53 tasks), every
+   source "Read", enabled/disabled states match Task Manager, publishers resolved (e.g.
+   "Adobe Inc."); camera 7 apps, microphone 14 apps with dated last use; a session Windows
+   left without a stop (program not running) is shown as "No stop", not "in use";
+   migration 0004 applied (schema v4), 21 device sessions stored.
+
 ## Phase 5 manual verification (performed)
 
 1. Integration test `tests/windows_etw.rs`: the three providers are registered; as a

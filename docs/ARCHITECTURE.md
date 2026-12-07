@@ -38,7 +38,7 @@ Dependency rules:
 - **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
   (`commands::blocking`), so the UI thread never waits on a system call.
 - **Scheduler** (`src-tauri/src/scheduler.rs`): one thread per monitoring task (metrics,
-  processes, network, intel, maintenance), each with its own interval from settings, so a slow task cannot delay another.
+  processes, network, intel, startup, devices, maintenance), each with its own interval from settings, so a slow task cannot delay another.
   Each pushes an update event and reports errors once per failure streak. Interval changes wake
   the workers through their control channels; shutdown joins them.
 - **Network pipeline**: `NetworkEngine::refresh` reads the TCP/UDP tables, names owners from
@@ -52,6 +52,11 @@ Dependency rules:
   and network workers; the timeline and statistics are queries over that history
   (`repositories::activity`). The maintenance worker probes ETW once and applies retention
   at start-up and hourly.
+- **Privacy pipeline**: the startup worker (every 60 s) diffs the inventory against the
+  previous scan (seeded from the database at start-up) and persists items and changes; the
+  devices worker (every 5 s) reads ConsentStore metadata, marks stale sessions using the
+  process snapshot, and pushes an update only when something changed. Startup executables
+  are added to the intel worker's hashing queue.
 - **Engines are the single source of truth**: UI requests read the engine's latest sample
   instead of sampling again, keeping CPU deltas on a regular interval (PRD FR-01).
 - **Failure isolation**: if the database cannot be opened, `AppState.db` holds the error,

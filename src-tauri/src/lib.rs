@@ -48,6 +48,9 @@ pub fn run() {
             commands::activity::get_timeline,
             commands::activity::get_activity_stats,
             commands::activity::get_event_sources,
+            commands::privacy::get_startup_inventory,
+            commands::privacy::refresh_startup_inventory,
+            commands::privacy::get_device_usage,
         ])
         .build(tauri::generate_context!());
 

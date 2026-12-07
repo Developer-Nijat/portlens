@@ -66,10 +66,15 @@ pub enum TimelineKind {
     ConnectionOpened,
     ConnectionClosed,
     SecurityAlert,
+    StartupAdded,
+    StartupRemoved,
+    StartupModified,
+    /// A camera or microphone session recorded by Windows.
+    DeviceUsed,
 }
 
 impl TimelineKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 11] = [
         Self::ProcessStarted,
         Self::ProcessExited,
         Self::ListeningOpened,
@@ -77,6 +82,10 @@ impl TimelineKind {
         Self::ConnectionOpened,
         Self::ConnectionClosed,
         Self::SecurityAlert,
+        Self::StartupAdded,
+        Self::StartupRemoved,
+        Self::StartupModified,
+        Self::DeviceUsed,
     ];
 }
 
@@ -158,6 +167,8 @@ pub struct ActivityBucket {
     pub connections_opened: u32,
     pub listening_changes: u32,
     pub security_alerts: u32,
+    pub startup_changes: u32,
+    pub device_sessions: u32,
 }
 
 /// Result of one retention run.
@@ -171,6 +182,9 @@ pub struct RetentionReport {
     pub connections: u32,
     pub processes: u32,
     pub security_events: u32,
+    pub startup_events: u32,
+    pub device_sessions: u32,
+    pub startup_items: u32,
 }
 
 /// Where events come from right now, for the Timeline "Sources" panel.

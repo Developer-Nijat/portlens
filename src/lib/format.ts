@@ -61,6 +61,16 @@ export function formatCompactTime(ms: number | null | undefined, now = Date.now(
   return `${date} ${time}`;
 }
 
+/** Local date with year, e.g. "Feb 18, 2026", for times that can be months old. */
+export function formatDate(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms)) return MISSING;
+  return new Date(ms).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+  });
+}
+
 export function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, {
     hour: "2-digit",

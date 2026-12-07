@@ -702,3 +702,42 @@
   color: var(--pl-text-faint);
   font-size: var(--pl-text-xs);
 }
+
+/* Checkbox with label (table toolbars) */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pl-text-sm);
+  color: var(--pl-text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Source availability list */
+.source-list {
+  margin: 0;
+  padding: 0 var(--pl-space-4);
+  list-style: none;
+  font-size: var(--pl-text-sm);
+}
+.source-list li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: var(--pl-space-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--pl-border);
+}
+.source-list li:last-child {
+  border-bottom: 0;
+}
+.source-list__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.source-list__detail {
+  display: block;
+  color: var(--pl-warning);
+  font-size: var(--pl-text-xs);
+}

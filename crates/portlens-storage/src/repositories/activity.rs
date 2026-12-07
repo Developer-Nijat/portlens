@@ -298,6 +298,138 @@ fn alerts(conn: &Connection, q: &TimelineQuery, out: &mut Vec<TimelineEntry>) ->
     Ok(())
 }
 
+fn startup(
+    conn: &Connection,
+    q: &TimelineQuery,
+    out: &mut Vec<TimelineEntry>,
+) -> StorageResult<()> {
+    let wanted: Vec<(&str, TimelineKind)> = [
+        ("added", TimelineKind::StartupAdded),
+        ("removed", TimelineKind::StartupRemoved),
+        ("modified", TimelineKind::StartupModified),
+    ]
+    .into_iter()
+    .filter(|(_, k)| q.wants(*k))
+    .collect();
+    if wanted.is_empty() {
+        return Ok(());
+    }
+    let mut sql = format!(
+        "SELECT id, event_type, occurred_at, name, executable_path, location, command, previous_command
+           FROM startup_events WHERE event_type IN ({})",
+        vec!["?"; wanted.len()].join(",")
+    );
+    let mut args: Vec<Value> = wanted
+        .iter()
+        .map(|(t, _)| Value::Text((*t).to_string()))
+        .collect();
+    conditions(
+        q,
+        "occurred_at",
+        &["name", "executable_path", "location", "command"],
+        &mut sql,
+        &mut args,
+    );
+    sql.push_str(" ORDER BY occurred_at DESC, id DESC LIMIT ?");
+    args.push(Value::Integer(i64::from(q.limit)));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(args), |r| {
+        let kind_s: String = r.get(1)?;
+        let kind = wanted
+            .iter()
+            .find(|(t, _)| *t == kind_s)
+            .map_or(TimelineKind::StartupAdded, |(_, k)| *k);
+        let name: String = r.get(3)?;
+        let location: String = r.get(5)?;
+        let command: Option<String> = r.get(6)?;
+        let previous: Option<String> = r.get(7)?;
+        let detail = match (kind, previous) {
+            (TimelineKind::StartupModified, Some(p)) => format!(
+                "{location}: {p} changed to {}",
+                command.as_deref().unwrap_or("-")
+            ),
+            _ => format!("{location}: {}", command.as_deref().unwrap_or("-")),
+        };
+        Ok(TimelineEntry {
+            id: format!("st:{}", r.get::<_, i64>(0)?),
+            kind,
+            occurred_at_ms: r.get(2)?,
+            approximate: true,
+            pid: None,
+            process_name: Some(name),
+            executable_path: r.get(4)?,
+            detail,
+            source: "snapshot".into(),
+            severity: None,
+        })
+    })?;
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(())
+}
+
+fn devices(
+    conn: &Connection,
+    q: &TimelineQuery,
+    out: &mut Vec<TimelineEntry>,
+) -> StorageResult<()> {
+    if !q.wants(TimelineKind::DeviceUsed) {
+        return Ok(());
+    }
+    let mut sql = String::from(
+        "SELECT id, device, started_at, stopped_at, display_name, app_id, packaged
+           FROM device_usage WHERE 1 = 1",
+    );
+    let mut args = Vec::new();
+    conditions(
+        q,
+        "started_at",
+        &["display_name", "app_id", "device"],
+        &mut sql,
+        &mut args,
+    );
+    sql.push_str(" ORDER BY started_at DESC, id DESC LIMIT ?");
+    args.push(Value::Integer(i64::from(q.limit)));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(args), |r| {
+        let device: String = r.get(1)?;
+        let started: i64 = r.get(2)?;
+        let stopped: Option<i64> = r.get(3)?;
+        let packaged: bool = r.get(6)?;
+        let app_id: String = r.get(5)?;
+        let label = if device == "camera" {
+            "Camera"
+        } else {
+            "Microphone"
+        };
+        let detail = match stopped {
+            Some(s) => {
+                let secs = (s - started).max(0) / 1000;
+                format!("{label} used for {}m {}s", secs / 60, secs % 60)
+            }
+            None => format!("{label} in use (no stop recorded yet)"),
+        };
+        Ok(TimelineEntry {
+            id: format!("du:{}", r.get::<_, i64>(0)?),
+            kind: TimelineKind::DeviceUsed,
+            occurred_at_ms: started,
+            // Windows records the start time itself.
+            approximate: false,
+            pid: None,
+            process_name: r.get(4)?,
+            executable_path: (!packaged).then_some(app_id),
+            detail,
+            source: "consentStore".into(),
+            severity: None,
+        })
+    })?;
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(())
+}
+
 /// Newest-first timeline page.
 pub fn timeline(conn: &Connection, q: &TimelineQuery) -> StorageResult<Vec<TimelineEntry>> {
     let mut out = Vec::new();
@@ -305,6 +437,8 @@ pub fn timeline(conn: &Connection, q: &TimelineQuery) -> StorageResult<Vec<Timel
     connections(conn, q, TimelineKind::ConnectionOpened, &mut out)?;
     connections(conn, q, TimelineKind::ConnectionClosed, &mut out)?;
     alerts(conn, q, &mut out)?;
+    startup(conn, q, &mut out)?;
+    devices(conn, q, &mut out)?;
     out.sort_by(|a, b| {
         b.occurred_at_ms
             .cmp(&a.occurred_at_ms)
@@ -378,6 +512,20 @@ pub fn hourly_activity(
         ),
         |b, n| b.security_alerts += n,
     )?;
+    add(
+        &format!(
+            "SELECT {}, COUNT(*) FROM startup_events WHERE occurred_at >= ?1 AND occurred_at < ?2 GROUP BY 1",
+            bucket("occurred_at")
+        ),
+        |b, n| b.startup_changes += n,
+    )?;
+    add(
+        &format!(
+            "SELECT {}, COUNT(*) FROM device_usage WHERE started_at >= ?1 AND started_at < ?2 GROUP BY 1",
+            bucket("started_at")
+        ),
+        |b, n| b.device_sessions += n,
+    )?;
     Ok(buckets)
 }
 
@@ -386,12 +534,16 @@ fn delete_batch(conn: &Connection, sql: &str, cutoff_ms: i64) -> StorageResult<u
     Ok(conn.execute(sql, rusqlite::params![cutoff_ms, RETENTION_BATCH])?)
 }
 
-pub const RETENTION_STATEMENTS: [&str; 4] = [
+pub const RETENTION_STATEMENTS: [&str; 7] = [
     "DELETE FROM process_events WHERE id IN (SELECT id FROM process_events WHERE occurred_at < ?1 LIMIT ?2)",
     "DELETE FROM connections WHERE id IN (SELECT id FROM connections WHERE closed_at IS NOT NULL AND closed_at < ?1 LIMIT ?2)",
     // Only resolved/dismissed alerts expire; open alerts stay until the user decides.
     "DELETE FROM security_events WHERE id IN (SELECT id FROM security_events WHERE occurred_at < ?1 AND status IN ('resolved', 'dismissed') LIMIT ?2)",
     "DELETE FROM processes WHERE id IN (SELECT id FROM processes WHERE status = 'exited' AND last_seen < ?1 LIMIT ?2)",
+    "DELETE FROM startup_events WHERE id IN (SELECT id FROM startup_events WHERE occurred_at < ?1 LIMIT ?2)",
+    "DELETE FROM device_usage WHERE id IN (SELECT id FROM device_usage WHERE stopped_at IS NOT NULL AND stopped_at < ?1 LIMIT ?2)",
+    // Present items are never deleted; removed ones expire like other history.
+    "DELETE FROM startup_items WHERE id IN (SELECT id FROM startup_items WHERE is_present = 0 AND removed_at < ?1 LIMIT ?2)",
 ];
 
 /// Runs one batch of every retention statement. Call repeatedly (releasing the connection in
@@ -410,7 +562,10 @@ pub fn retention_step(
             0 => report.process_events += n32,
             1 => report.connections += n32,
             2 => report.security_events += n32,
-            _ => report.processes += n32,
+            3 => report.processes += n32,
+            4 => report.startup_events += n32,
+            5 => report.device_sessions += n32,
+            _ => report.startup_items += n32,
         }
         if i64::try_from(n).unwrap_or(i64::MAX) >= RETENTION_BATCH {
             more = true;

@@ -19,6 +19,9 @@
     "allow-get-process-executable",
     "allow-get-timeline",
     "allow-get-activity-stats",
-    "allow-get-event-sources"
+    "allow-get-event-sources",
+    "allow-get-startup-inventory",
+    "allow-refresh-startup-inventory",
+    "allow-get-device-usage"
   ]
 }

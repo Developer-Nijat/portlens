@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod connections;
+pub mod privacy;
 pub mod processes;
 pub mod settings;
 pub mod signatures;

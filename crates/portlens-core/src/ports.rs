@@ -6,6 +6,7 @@
 use crate::error::AppResult;
 use crate::events::EtwStatus;
 use crate::network::RawNetworkTables;
+use crate::privacy::{DeviceStatus, RawStartupInventory};
 use crate::process::{ProcessDetails, RawProcess};
 use crate::signature::{FileStamp, SignatureInfo};
 use crate::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
@@ -55,4 +56,11 @@ pub trait FileIntelProvider: Send + Sync {
 /// ETW availability: registered providers and whether a real-time session may be created.
 pub trait EtwProbe: Send + Sync {
     fn probe(&self) -> AppResult<EtwStatus>;
+}
+
+/// Startup configuration and camera/microphone metadata. Never fails as a whole: each
+/// source reports its own availability.
+pub trait PrivacyProvider: Send + Sync {
+    fn startup_inventory(&self) -> RawStartupInventory;
+    fn device_usage(&self) -> Vec<DeviceStatus>;
 }

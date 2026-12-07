@@ -3,6 +3,7 @@ use std::sync::Arc;
 use portlens_core::error::AppError;
 use portlens_core::events::{EtwStatus, SessionAccess};
 use portlens_core::network::NetworkSummary;
+use portlens_core::privacy::{Availability, DeviceSnapshot, StartupInventory};
 use portlens_core::process::ProcessSummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
 use portlens_core::system::{OsInfo, PrivilegeInfo};
@@ -46,12 +47,64 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                 processes,
                 network,
                 etw.as_ref().map(|r| r.as_ref()),
+                privacy_status(
+                    state.privacy.latest_startup().as_deref(),
+                    state.privacy.latest_devices().as_deref(),
+                ),
             ),
             database: database.ok(),
             privileges,
         })
     })
     .await
+}
+
+/// Privacy engine health: unreadable startup sources are a permission limit (degraded).
+/// Camera/microphone data is always "limited visibility" by nature (PRD 6.5).
+pub(crate) fn privacy_status(
+    startup: Option<&StartupInventory>,
+    devices: Option<&DeviceSnapshot>,
+) -> (ModuleState, String) {
+    let Some(inv) = startup else {
+        return (
+            ModuleState::Active,
+            "Waiting for the first startup scan".to_string(),
+        );
+    };
+    let unreadable = inv
+        .sources
+        .iter()
+        .filter(|s| {
+            matches!(
+                s.availability,
+                Availability::AccessDenied | Availability::Failed
+            )
+        })
+        .count();
+    let readable = inv.sources.len() - unreadable;
+    let device_note = match devices {
+        Some(d)
+            if d.devices
+                .iter()
+                .any(|x| x.availability == Availability::Available) =>
+        {
+            "camera/microphone: limited visibility (Windows ConsentStore metadata)"
+        }
+        Some(_) => "camera/microphone: no usage metadata available",
+        None => "camera/microphone: waiting for the first read",
+    };
+    (
+        if unreadable == 0 {
+            ModuleState::Active
+        } else {
+            ModuleState::Degraded
+        },
+        format!(
+            "{} startup items, {readable} of {} sources readable; {device_note}",
+            inv.items.len(),
+            inv.sources.len()
+        ),
+    )
 }
 
 /// State of the process engine as seen by the status command.
@@ -76,6 +129,7 @@ pub(crate) fn module_statuses(
     processes: ProcessHealth<'_>,
     network: NetworkHealth<'_>,
     etw: Option<Result<&EtwStatus, &AppError>>,
+    privacy: (ModuleState, String),
 ) -> Vec<ModuleStatus> {
     let system = match os {
         Ok(os) if os.is_supported => (
@@ -231,7 +285,7 @@ pub(crate) fn module_statuses(
         m(ModuleId::Network, "Network engine", network, 3),
         m(ModuleId::Ports, "Port mapping", ports, 3),
         m(ModuleId::Events, "Event engine", events, 5),
-        m(ModuleId::Privacy, "Privacy engine", planned(6), 6),
+        m(ModuleId::Privacy, "Privacy engine", privacy, 6),
         m(ModuleId::Security, "Security engine", planned(7), 7),
         m(
             ModuleId::Firewall,
@@ -290,11 +344,13 @@ mod tests {
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Events), ModuleState::Active);
-        for id in [ModuleId::Privacy, ModuleId::Firewall, ModuleId::Security] {
+        assert_eq!(state_of(&list, ModuleId::Privacy), ModuleState::Active);
+        for id in [ModuleId::Firewall, ModuleId::Security] {
             assert_eq!(
                 state_of(&list, id),
                 ModuleState::Planned,
@@ -317,6 +373,7 @@ mod tests {
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Unavailable);
         let storage = list.iter().find(|m| m.id == ModuleId::Storage).unwrap();
@@ -335,6 +392,7 @@ mod tests {
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Degraded);
     }
@@ -354,6 +412,7 @@ mod tests {
             ProcessHealth::Pending,
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         let fw = list.iter().find(|m| m.id == ModuleId::Firewall).unwrap();
         assert!(fw.detail.contains("elevation"));
@@ -382,6 +441,7 @@ mod tests {
             ProcessHealth::Running(&full),
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         assert_eq!(state_of(&list, ModuleId::Processes), ModuleState::Active);
 
@@ -393,6 +453,7 @@ mod tests {
             ProcessHealth::Running(&limited),
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         let p = list.iter().find(|m| m.id == ModuleId::Processes).unwrap();
         assert_eq!(p.state, ModuleState::Degraded);
@@ -406,10 +467,42 @@ mod tests {
             ProcessHealth::Failed(&err),
             NetworkHealth::Pending,
             None,
+            privacy_status(None, None),
         );
         assert_eq!(
             state_of(&list, ModuleId::Processes),
             ModuleState::Unavailable
         );
+    }
+
+    #[test]
+    fn privacy_reports_unreadable_sources_as_degraded() {
+        use portlens_core::privacy::{ItemScope, SourceStatus, StartupSource};
+        let src = |availability| SourceStatus {
+            source: StartupSource::ScheduledTask,
+            scope: ItemScope::Machine,
+            location: "Task Scheduler".into(),
+            availability,
+            item_count: 0,
+            detail: None,
+        };
+        let inv = |sources| StartupInventory {
+            collected_at_ms: 1,
+            items: vec![],
+            sources,
+            recent_changes: vec![],
+        };
+        let ok = inv(vec![
+            src(Availability::Available),
+            src(Availability::NotPresent),
+        ]);
+        assert_eq!(privacy_status(Some(&ok), None).0, ModuleState::Active);
+        let denied = inv(vec![
+            src(Availability::Available),
+            src(Availability::AccessDenied),
+        ]);
+        let (state, detail) = privacy_status(Some(&denied), None);
+        assert_eq!(state, ModuleState::Degraded);
+        assert!(detail.contains("1 of 2 sources readable"));
     }
 }

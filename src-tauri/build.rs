@@ -16,6 +16,9 @@ const COMMANDS: &[&str] = &[
     "get_timeline",
     "get_activity_stats",
     "get_event_sources",
+    "get_startup_inventory",
+    "refresh_startup_inventory",
+    "get_device_usage",
 ];
 
 fn main() {

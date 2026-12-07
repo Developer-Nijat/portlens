@@ -3,4 +3,4 @@
 /**
  * Event counts in one time bucket (Dashboard, FR-008).
  */
-export type ActivityBucket = { startMs: number, processStarted: number, processExited: number, connectionsOpened: number, listeningChanges: number, securityAlerts: number, };
+export type ActivityBucket = { startMs: number, processStarted: number, processExited: number, connectionsOpened: number, listeningChanges: number, securityAlerts: number, startupChanges: number, deviceSessions: number, };

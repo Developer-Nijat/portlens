@@ -3,4 +3,4 @@
 /**
  * Result of one retention run.
  */
-export type RetentionReport = { cutoffMs: number, processEvents: number, connections: number, processes: number, securityEvents: number, };
+export type RetentionReport = { cutoffMs: number, processEvents: number, connections: number, processes: number, securityEvents: number, startupEvents: number, deviceSessions: number, startupItems: number, };

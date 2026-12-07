@@ -76,6 +76,17 @@ impl FileIntelProvider for UnsupportedFileIntel {
     }
 }
 
+pub struct UnsupportedPrivacy;
+
+impl portlens_core::ports::PrivacyProvider for UnsupportedPrivacy {
+    fn startup_inventory(&self) -> portlens_core::privacy::RawStartupInventory {
+        portlens_core::privacy::RawStartupInventory::default()
+    }
+    fn device_usage(&self) -> Vec<portlens_core::privacy::DeviceStatus> {
+        Vec::new()
+    }
+}
+
 pub struct UnsupportedEtw;
 
 impl EtwProbe for UnsupportedEtw {

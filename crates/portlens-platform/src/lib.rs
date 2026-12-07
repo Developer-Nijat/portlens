@@ -75,3 +75,15 @@ pub fn etw_probe() -> Arc<dyn EtwProbe> {
         Arc::new(unsupported::UnsupportedEtw)
     }
 }
+
+/// Returns the startup and camera/microphone metadata reader for the current platform.
+pub fn privacy_provider() -> Arc<dyn portlens_core::ports::PrivacyProvider> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::privacy::WindowsPrivacy::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedPrivacy)
+    }
+}

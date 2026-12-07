@@ -26,6 +26,9 @@
 - Signature checks run with `WTD_UI_NONE` and make no network requests.
 - `get_timeline` takes a typed query (unknown fields rejected, bounded limit and search);
   values are bound as SQL parameters and LIKE wildcards are escaped.
+- The privacy engine only reads: registry keys are opened with `KEY_READ`, tasks are
+  enumerated, shortcut targets are read without launching them. PortLens never enables,
+  disables or deletes startup items; the UI points to Windows' own tools for that.
 - The ETW probe enables no provider and reads no event; its session is stopped at once.
 - Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
   and `plugin:window|close` are rejected; `update_settings` with an extra field or an

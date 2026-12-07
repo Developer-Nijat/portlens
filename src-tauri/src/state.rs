@@ -10,6 +10,7 @@ use portlens_core::settings::AppSettings;
 use portlens_core::time::now_unix_ms;
 use portlens_engines::intel::IntelEngine;
 use portlens_engines::network::NetworkEngine;
+use portlens_engines::privacy::PrivacyEngine;
 use portlens_engines::process::ProcessEngine;
 use portlens_engines::system::SystemEngine;
 use portlens_storage::{Database, repositories};
@@ -31,6 +32,7 @@ pub struct AppState {
     pub network: Arc<NetworkEngine>,
     pub network_error: RwLock<Option<AppError>>,
     pub intel: Arc<IntelEngine>,
+    pub privacy: Arc<PrivacyEngine>,
     pub settings: RwLock<AppSettings>,
     /// ETW probe result (filled by the maintenance worker; `Err` keeps the reason).
     pub etw: RwLock<Option<Result<EtwStatus, AppError>>>,
@@ -79,6 +81,15 @@ impl AppState {
                 }
             }
         }
+        let privacy = Arc::new(PrivacyEngine::new(portlens_platform::privacy_provider()));
+        if let Ok(db) = &db {
+            match db.with_conn(|c| repositories::privacy::load_present(c)) {
+                Ok(items) => privacy.seed(items),
+                Err(e) => {
+                    tracing::warn!(target: "storage", error = %e, "startup history unreadable")
+                }
+            }
+        }
         let system_provider = portlens_platform::system_info_provider();
         let processes = Arc::new(ProcessEngine::new(
             portlens_platform::process_provider(),
@@ -94,6 +105,7 @@ impl AppState {
             )),
             network_error: RwLock::new(None),
             intel,
+            privacy,
             processes,
             process_error: RwLock::new(None),
             settings: RwLock::new(settings),

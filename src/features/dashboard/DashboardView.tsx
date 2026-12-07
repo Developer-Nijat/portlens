@@ -1,10 +1,21 @@
-import { Boxes, Cable, Clock, Cpu, MemoryStick, Network, Radio } from "lucide-react";
+import {
+  Boxes,
+  Cable,
+  Camera,
+  Clock,
+  Cpu,
+  MemoryStick,
+  Network,
+  Radio,
+  Rocket,
+} from "lucide-react";
 
 import { Card } from "../../components/shared/Card";
 import { KpiCard } from "../../components/shared/KpiCard";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatBytes, formatDuration, formatPercent } from "../../lib/format";
 import { useNetworkStore } from "../../stores/networkStore";
+import { usePrivacyStore } from "../../stores/privacyStore";
 import { useProcessStore } from "../../stores/processStore";
 import { useSystemStore } from "../../stores/systemStore";
 import { ActivityChart } from "./ActivityChart";
@@ -19,6 +30,11 @@ export function DashboardView() {
   const latest = metrics.at(-1);
   const processes = useProcessStore((s) => s.summary);
   const net = useNetworkStore((s) => s.summary);
+  const startup = usePrivacyStore((s) => s.startup);
+  const devices = usePrivacyStore((s) => s.devices);
+  const devicesInUse =
+    devices?.devices.flatMap((d) => d.apps.filter((a) => a.inUse).map((a) => a.displayName)) ?? [];
+  const newStartup = startup?.items.filter((i) => i.addedSinceBaseline).length ?? 0;
 
   return (
     <div className="page">
@@ -86,6 +102,30 @@ export function DashboardView() {
           hint={
             net
               ? `${net.openedSinceLaunch} opened, ${net.closedSinceLaunch} closed since start`
+              : undefined
+          }
+        />
+        <KpiCard
+          label="Startup items"
+          icon={Rocket}
+          value={startup ? String(startup.items.length) : null}
+          hint={
+            startup
+              ? newStartup > 0
+                ? `${newStartup} added since the first scan`
+                : "No new items since the first scan"
+              : "Waiting for the first scan"
+          }
+        />
+        <KpiCard
+          label="Camera / microphone"
+          icon={Camera}
+          value={devices ? (devicesInUse.length > 0 ? "In use" : "Idle") : null}
+          hint={
+            devices
+              ? devicesInUse.length > 0
+                ? devicesInUse.join(", ")
+                : "As recorded by Windows (limited visibility)"
               : undefined
           }
         />

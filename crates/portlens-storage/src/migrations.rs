@@ -38,6 +38,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0003_activity.sql"),
         destructive: false,
     },
+    Migration {
+        version: 4,
+        name: "privacy",
+        sql: include_str!("../migrations/0004_privacy.sql"),
+        destructive: false,
+    },
 ];
 
 pub fn latest_version() -> u32 {

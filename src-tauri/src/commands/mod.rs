@@ -8,6 +8,7 @@ pub mod activity;
 pub mod app;
 pub mod intel;
 pub mod network;
+pub mod privacy;
 pub mod processes;
 pub mod settings;
 pub mod system;

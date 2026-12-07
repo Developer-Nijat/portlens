@@ -293,3 +293,67 @@ impl FileIntelProvider for FakeFiles {
         })
     }
 }
+
+/// Startup entries in one HKCU Run location; `fail_sources` makes that source unreadable.
+#[derive(Default)]
+pub(crate) struct FakePrivacy {
+    entries: Mutex<Vec<portlens_core::privacy::StartupEntry>>,
+    failing: Mutex<bool>,
+}
+
+pub(crate) const FAKE_RUN: &str = "HKCU Run (test)";
+
+pub(crate) fn startup_entry(name: &str, exe: &str) -> portlens_core::privacy::StartupEntry {
+    portlens_core::privacy::StartupEntry {
+        source: portlens_core::privacy::StartupSource::RegistryRun,
+        scope: portlens_core::privacy::ItemScope::User,
+        location: FAKE_RUN.into(),
+        name: name.into(),
+        command: Some(format!("\"{exe}\"")),
+        executable_path: Some(exe.into()),
+        arguments: None,
+        enabled: Some(true),
+        detail: None,
+    }
+}
+
+impl FakePrivacy {
+    pub(crate) fn set(&self, entries: Vec<portlens_core::privacy::StartupEntry>) {
+        *self.entries.lock() = entries;
+        *self.failing.lock() = false;
+    }
+    pub(crate) fn fail_sources(&self) {
+        *self.failing.lock() = true;
+    }
+}
+
+impl portlens_core::ports::PrivacyProvider for FakePrivacy {
+    fn startup_inventory(&self) -> portlens_core::privacy::RawStartupInventory {
+        use portlens_core::privacy::{Availability, ItemScope, SourceStatus, StartupSource};
+        let failing = *self.failing.lock();
+        let entries = if failing {
+            Vec::new()
+        } else {
+            self.entries.lock().clone()
+        };
+        portlens_core::privacy::RawStartupInventory {
+            sources: vec![SourceStatus {
+                source: StartupSource::RegistryRun,
+                scope: ItemScope::User,
+                location: FAKE_RUN.into(),
+                availability: if failing {
+                    Availability::AccessDenied
+                } else {
+                    Availability::Available
+                },
+                item_count: u32::try_from(entries.len()).unwrap_or(0),
+                detail: None,
+            }],
+            entries,
+        }
+    }
+
+    fn device_usage(&self) -> Vec<portlens_core::privacy::DeviceStatus> {
+        Vec::new()
+    }
+}

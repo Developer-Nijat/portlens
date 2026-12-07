@@ -175,16 +175,71 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
                     return;
                 };
                 let now = now_unix_ms();
+                // Running executables first, then startup programs (absolute paths only).
+                let startup = state.privacy.latest_startup();
+                let startup_paths = startup
+                    .iter()
+                    .flat_map(|inv| inv.items.iter())
+                    .filter_map(|i| i.entry.executable_path.as_deref())
+                    .filter(|p| p.len() > 2 && p.as_bytes()[1] == b':');
                 let paths = snap
                     .processes
                     .iter()
-                    .filter_map(|p| p.executable_path.as_deref());
+                    .filter_map(|p| p.executable_path.as_deref())
+                    .chain(startup_paths);
                 let fresh = state.intel.scan(paths, now, INTEL_BUDGET);
                 if fresh.is_empty() {
                     return;
                 }
                 persist_intel(&state, &fresh);
                 emit(&app, events::INTEL_UPDATED, fresh.len());
+            },
+        )
+    };
+
+    // Startup locations change rarely; a scan every minute (and on demand) is enough.
+    let startup = {
+        let (app, state) = (app.clone(), state.clone());
+        spawn_periodic(
+            "startup",
+            || Duration::from_secs(STARTUP_INTERVAL_SECS),
+            move || {
+                let now = now_unix_ms();
+                let r = state.privacy.refresh_startup(now);
+                persist_startup(&state, &r, now);
+                emit(&app, events::STARTUP_UPDATED, r.changes.len());
+            },
+        )
+    };
+
+    // Camera/microphone metadata: a few registry reads, so a short interval is cheap.
+    let devices = {
+        let (app, state) = (app.clone(), state.clone());
+        let mut previous: Option<Vec<portlens_core::privacy::DeviceStatus>> = None;
+        spawn_periodic(
+            "devices",
+            || Duration::from_secs(DEVICES_INTERVAL_SECS),
+            move || {
+                let running: Option<Vec<String>> = state.processes.latest().map(|s| {
+                    s.processes
+                        .iter()
+                        .filter_map(|p| p.executable_path.clone())
+                        .collect()
+                });
+                let snap = state
+                    .privacy
+                    .refresh_devices(now_unix_ms(), running.as_deref());
+                if previous.as_ref() == Some(&snap.devices) {
+                    return;
+                }
+                if let Ok(db) = &state.db
+                    && let Err(e) = db
+                        .with_conn(|c| repositories::privacy::record_device_usage(c, &snap.devices))
+                {
+                    tracing::warn!(target: "privacy", error = %e, "device usage not saved");
+                }
+                previous = Some(snap.devices.clone());
+                emit(&app, events::DEVICES_UPDATED, &*snap);
             },
         )
     };
@@ -218,7 +273,15 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
     };
 
     SchedulerHandle {
-        workers: vec![metrics, processes, network, intel, maintenance],
+        workers: vec![
+            metrics,
+            processes,
+            network,
+            intel,
+            startup,
+            devices,
+            maintenance,
+        ],
     }
 }
 
@@ -245,6 +308,23 @@ fn persist_processes(state: &AppState, r: &portlens_engines::process::ProcessRef
 }
 
 const MAINTENANCE_INTERVAL_SECS: u64 = 3600;
+const STARTUP_INTERVAL_SECS: u64 = 60;
+const DEVICES_INTERVAL_SECS: u64 = 5;
+
+pub(crate) fn persist_startup(
+    state: &AppState,
+    r: &portlens_engines::privacy::StartupRefresh,
+    now: i64,
+) {
+    let Ok(db) = &state.db else { return };
+    if let Err(e) = db.with_conn(|c| {
+        repositories::privacy::record_startup(c, &r.inventory.items, &r.changes, now)
+    }) {
+        tracing::warn!(target: "privacy", error = %e, "startup inventory not saved");
+    } else if !r.changes.is_empty() {
+        tracing::info!(target: "privacy", changes = r.changes.len(), "startup changes detected");
+    }
+}
 const DAY_MS: i64 = 86_400_000;
 
 /// Deletes history older than the configured retention, in small batches so the

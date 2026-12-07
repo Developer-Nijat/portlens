@@ -69,7 +69,9 @@ describe("timeline model", () => {
         connectionsOpened: 3,
         listeningChanges: 4,
         securityAlerts: 5,
+        startupChanges: 6,
+        deviceSessions: 7,
       }),
-    ).toBe(15);
+    ).toBe(28);
   });
 });

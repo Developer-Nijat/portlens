@@ -80,6 +80,18 @@ canonical text; enumerations are enforced with `CHECK`.
   connectionless) and `security_events`, each with the same filters and limit, merged
   newest first. No separate event copy is stored.
 
+### Privacy (phase 6, migration 0004)
+
+- `startup_items` gains `command`, `enabled`, `detail` and `added_since_baseline`. One
+  row per fingerprint (source + location + name, case-insensitive); a removed item keeps
+  its row with `is_present = 0` and `removed_at`, and becomes present again if it returns.
+- `startup_events`: one row per detected change (`added`, `removed`, `modified` with the
+  previous command), detection time.
+- `device_usage`: one row per camera/microphone session Windows reported, unique on
+  (device, app, start time); `stopped_at` is filled when Windows records the stop.
+- The items present at shutdown seed the privacy engine at the next start, so changes made
+  while PortLens was closed are detected.
+
 ### Signature cache (phase 4)
 
 - One row per `(file_path, file_hash)`; only the newest row per path is loaded at start-up
@@ -100,4 +112,6 @@ batches):
 - closed `connections` with `closed_at` before the cutoff (open ones are kept),
 - `security_events` before the cutoff that are `resolved` or `dismissed` (open alerts stay
   until the user decides),
-- exited `processes` last seen before the cutoff (references become NULL).
+- exited `processes` last seen before the cutoff (references become NULL),
+- `startup_events` before the cutoff, finished `device_usage` sessions, and removed
+  `startup_items` whose `removed_at` is before the cutoff (present items are kept).

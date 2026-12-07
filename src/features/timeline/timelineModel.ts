@@ -14,6 +14,10 @@ export const KIND_META: Record<TimelineKind, { label: string; short: string; ton
   connectionOpened: { label: "Connection opened", short: "Connect", tone: "info" },
   connectionClosed: { label: "Connection closed", short: "Close", tone: "neutral" },
   securityAlert: { label: "Security alert", short: "Alert", tone: "danger" },
+  startupAdded: { label: "Startup item added", short: "Startup+", tone: "warning" },
+  startupRemoved: { label: "Startup item removed", short: "Startup-", tone: "neutral" },
+  startupModified: { label: "Startup item changed", short: "Startup~", tone: "warning" },
+  deviceUsed: { label: "Camera/microphone used", short: "Device", tone: "info" },
 };
 
 export const ALL_KINDS = Object.keys(KIND_META) as TimelineKind[];
@@ -95,6 +99,12 @@ export function groupByDay(
 
 export function bucketTotal(b: ActivityBucket): number {
   return (
-    b.processStarted + b.processExited + b.connectionsOpened + b.listeningChanges + b.securityAlerts
+    b.processStarted +
+    b.processExited +
+    b.connectionsOpened +
+    b.listeningChanges +
+    b.securityAlerts +
+    b.startupChanges +
+    b.deviceSessions
   );
 }

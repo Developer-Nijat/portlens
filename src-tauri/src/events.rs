@@ -15,5 +15,9 @@ pub const NETWORK_UPDATED: &str = "portlens://network-updated";
 pub const NETWORK_ERROR: &str = "portlens://network-error";
 /// Payload: number of executables newly hashed/verified. The UI then reloads the map.
 pub const INTEL_UPDATED: &str = "portlens://intel-updated";
+/// Payload: number of startup changes detected by the scan (may be 0).
+pub const STARTUP_UPDATED: &str = "portlens://startup-updated";
+/// Payload: `DeviceSnapshot`. Emitted when camera/microphone metadata changed.
+pub const DEVICES_UPDATED: &str = "portlens://devices-updated";
 /// Payload: `AppSettings`. Emitted after settings were saved.
 pub const SETTINGS_CHANGED: &str = "portlens://settings-changed";

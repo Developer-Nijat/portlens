@@ -25,6 +25,12 @@
 | Signature (4)               | `WinVerifyTrust(WINTRUST_ACTION_GENERIC_VERIFY_V2)`, `WTD_UI_NONE`, `WTD_REVOKE_NONE`, `WTD_CACHE_ONLY_URL_RETRIEVAL`                                | No        | Embedded first; `TRUST_E_NOSIGNATURE` falls back to catalogs                                                 |
 | Catalog (4)                 | `CryptCATAdminAcquireContext2(SHA256)`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash`, `CryptCATCatalogInfoFromContext` | No        | Most built-in Windows binaries are catalog-signed                                                            |
 | Publisher (4)               | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `CertGetNameStringW(CERT_NAME_SIMPLE_DISPLAY_TYPE)`                               | No        |                                                                                                              |
+| Startup registry (6)        | `RegOpenKeyExW(KEY_READ)`, `RegEnumValueW` on `Run`/`RunOnce` (HKCU; HKLM 64-bit view and `WOW6432Node`)                                             | No        | Unnamed default values ignored; values over 64 KiB skipped                                                   |
+| Startup enabled state (6)   | `Explorer\StartupApproved\{Run,Run32,StartupFolder}` binary values                                                                                   | No        | First byte even = enabled, odd = disabled; absent = not recorded                                             |
+| Startup folders (6)         | `SHGetKnownFolderPath(FOLDERID_Startup, FOLDERID_CommonStartup)`, `IShellLinkW::GetPath(SLGP_RAWPATH)`                                               | No        | Shortcut targets resolved without running anything                                                           |
+| Scheduled tasks (6)         | `ITaskService` (COM): `GetFolder`, `GetFolders`, `GetTasks(TASK_ENUM_HIDDEN)`, triggers, `IExecAction`                                               | No        | Only tasks with a logon or boot trigger; folders the user cannot read are counted and reported               |
+| Environment expansion (6)   | `ExpandEnvironmentStringsW`                                                                                                                          | No        | For `%VAR%` in startup commands                                                                              |
+| Camera/microphone (6)       | `HKCU\...\CapabilityAccessManager\ConsentStore\{webcam,microphone}` (+ `NonPackaged`), HKLM for the device setting                                   | No        | `LastUsedTimeStart/Stop` (FILETIME), `Value` = Allow/Deny                                                    |
 | ETW providers (5)           | `TdhEnumerateProviders`                                                                                                                              | No        | Checks Kernel-Process, Kernel-Network and TCPIP are registered                                               |
 | ETW session probe (5)       | `StartTraceW(EVENT_TRACE_REAL_TIME_MODE)` then `ControlTraceW(EVENT_TRACE_CONTROL_STOP)`                                                             | Yes       | No provider enabled, no event read; only answers "may this user create a session". Denied for standard users |
 | SHA-256 (4)                 | `sha2` crate over a streamed `ReadFile`                                                                                                              | No        |                                                                                                              |
@@ -39,17 +45,19 @@
 
 ## Planned (later phases)
 
-| Phase | Data              | API                                                            | Admin            |
-| ----- | ----------------- | -------------------------------------------------------------- | ---------------- |
-| 6     | Startup           | Registry Run/RunOnce, Startup folders, Task Scheduler metadata | Source-dependent |
-| 6     | Camera/microphone | `CapabilityAccessManager\ConsentStore` registry metadata       | Source-dependent |
-| 8     | Firewall          | `INetFwPolicy2`, `INetFwRules`, `INetFwRule` (COM)             | Yes, for changes |
+| Phase | Data     | API                                                | Admin            |
+| ----- | -------- | -------------------------------------------------- | ---------------- |
+| 8     | Firewall | `INetFwPolicy2`, `INetFwRules`, `INetFwRule` (COM) | Yes, for changes |
 
 ## Hard limitations (by design or by Windows)
 
 - **Camera/microphone**: Windows has no public API that reports every camera/microphone use
-  by every app in real time. PortLens will show what Windows records (ConsentStore
-  timestamps), labelled best-effort, and "Limited visibility" otherwise.
+  by every app in real time. PortLens shows what Windows records (ConsentStore
+  timestamps), labelled "Limited visibility". Windows keeps only the last session per app,
+  and apps that open the device without the capability access manager are not recorded.
+  A start without a stop whose program is no longer running is shown as stale, not in use.
+- **Startup changes** have no Windows timestamp: they are detected by scans every minute
+  (and at start-up for changes made while PortLens was closed), so times are detection times.
 - **UDP** is connectionless: endpoints have no remote peer or state.
 - **Connections** are polled every `networkRefreshSecs`: short-lived connections between two
   snapshots are not seen, and open/close times are detection times.

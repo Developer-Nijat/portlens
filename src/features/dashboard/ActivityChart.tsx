@@ -24,6 +24,8 @@ const SERIES = [
   { key: "processStarted", label: "Process starts", color: "var(--pl-chart-cpu)" },
   { key: "connectionsOpened", label: "New connections", color: "var(--pl-chart-mem)" },
   { key: "listeningChanges", label: "Port changes", color: "var(--pl-chart-port)" },
+  { key: "startupChanges", label: "Startup changes", color: "var(--pl-chart-startup)" },
+  { key: "deviceSessions", label: "Camera/mic", color: "var(--pl-chart-device)" },
   { key: "securityAlerts", label: "Alerts", color: "var(--pl-chart-alert)" },
 ] as const;
 
@@ -47,6 +49,8 @@ function ActivityTooltip({ active, payload }: TooltipContentProps) {
       <div>{b.processExited} process exits</div>
       <div>{b.connectionsOpened} new TCP connections</div>
       <div>{b.listeningChanges} listening port changes</div>
+      <div>{b.startupChanges} startup changes</div>
+      <div>{b.deviceSessions} camera/microphone sessions</div>
       <div>{b.securityAlerts} alerts</div>
     </div>
   );

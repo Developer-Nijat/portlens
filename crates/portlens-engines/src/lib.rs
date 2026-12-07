@@ -5,6 +5,7 @@
 
 pub mod intel;
 pub mod network;
+pub mod privacy;
 pub mod process;
 pub mod system;
 

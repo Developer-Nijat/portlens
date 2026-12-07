@@ -9,6 +9,7 @@ import type { ActivityBucket } from "../types/generated/ActivityBucket";
 import type { AppError } from "../types/generated/AppError";
 import type { AppSettings } from "../types/generated/AppSettings";
 import type { AppStatus } from "../types/generated/AppStatus";
+import type { DeviceSnapshot } from "../types/generated/DeviceSnapshot";
 import type { ErrorCode } from "../types/generated/ErrorCode";
 import type { EventSources } from "../types/generated/EventSources";
 import type { ExecutableInfo } from "../types/generated/ExecutableInfo";
@@ -19,6 +20,7 @@ import type { Protocol } from "../types/generated/Protocol";
 import type { ProcessDetails } from "../types/generated/ProcessDetails";
 import type { ProcessSnapshot } from "../types/generated/ProcessSnapshot";
 import type { ProcessSummary } from "../types/generated/ProcessSummary";
+import type { StartupInventory } from "../types/generated/StartupInventory";
 import type { SystemInfo } from "../types/generated/SystemInfo";
 import type { SystemMetrics } from "../types/generated/SystemMetrics";
 import type { TimelineEntry } from "../types/generated/TimelineEntry";
@@ -32,6 +34,8 @@ export const EVENTS = {
   networkUpdated: "portlens://network-updated",
   networkError: "portlens://network-error",
   intelUpdated: "portlens://intel-updated",
+  startupUpdated: "portlens://startup-updated",
+  devicesUpdated: "portlens://devices-updated",
   settingsChanged: "portlens://settings-changed",
 } as const;
 
@@ -112,6 +116,12 @@ export const commands = {
   getActivityStats: (hours: number) => call<ActivityBucket[]>("get_activity_stats", { hours }),
   /** Event source in use, ETW probe result and retention state. */
   getEventSources: () => call<EventSources>("get_event_sources"),
+  /** `null` until the first startup scan has completed. */
+  getStartupInventory: () => call<StartupInventory | null>("get_startup_inventory"),
+  /** Reads the startup locations now (read-only). */
+  refreshStartupInventory: () => call<StartupInventory>("refresh_startup_inventory"),
+  /** `null` until camera/microphone metadata was read once. */
+  getDeviceUsage: () => call<DeviceSnapshot | null>("get_device_usage"),
 };
 
 async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
@@ -128,4 +138,6 @@ export const events = {
   onNetworkUpdated: (h: (s: NetworkSummary) => void) => on(EVENTS.networkUpdated, h),
   onNetworkError: (h: (e: AppError) => void) => on(EVENTS.networkError, h),
   onIntelUpdated: (h: (count: number) => void) => on(EVENTS.intelUpdated, h),
+  onStartupUpdated: (h: (changes: number) => void) => on(EVENTS.startupUpdated, h),
+  onDevicesUpdated: (h: (s: DeviceSnapshot) => void) => on(EVENTS.devicesUpdated, h),
 };
