@@ -39,6 +39,8 @@ pub fn run() {
             commands::system::get_system_metrics,
             commands::settings::get_settings,
             commands::settings::update_settings,
+            commands::processes::get_process_snapshot,
+            commands::processes::get_process_details,
         ])
         .build(tauri::generate_context!());
 

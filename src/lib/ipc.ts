@@ -9,12 +9,17 @@ import type { AppError } from "../types/generated/AppError";
 import type { AppSettings } from "../types/generated/AppSettings";
 import type { AppStatus } from "../types/generated/AppStatus";
 import type { ErrorCode } from "../types/generated/ErrorCode";
+import type { ProcessDetails } from "../types/generated/ProcessDetails";
+import type { ProcessSnapshot } from "../types/generated/ProcessSnapshot";
+import type { ProcessSummary } from "../types/generated/ProcessSummary";
 import type { SystemInfo } from "../types/generated/SystemInfo";
 import type { SystemMetrics } from "../types/generated/SystemMetrics";
 
 export const EVENTS = {
   systemMetrics: "portlens://system-metrics",
   systemMetricsError: "portlens://system-metrics-error",
+  processesUpdated: "portlens://processes-updated",
+  processesError: "portlens://processes-error",
   settingsChanged: "portlens://settings-changed",
 } as const;
 
@@ -75,6 +80,11 @@ export const commands = {
   getSystemMetrics: () => call<SystemMetrics>("get_system_metrics"),
   getSettings: () => call<AppSettings>("get_settings"),
   updateSettings: (settings: AppSettings) => call<AppSettings>("update_settings", { settings }),
+  /** `null` until the first background snapshot has completed. */
+  getProcessSnapshot: () => call<ProcessSnapshot | null>("get_process_snapshot"),
+  /** `createdAtMs` binds the request to one process instance (PID reuse returns PL-PROC-002). */
+  getProcessDetails: (pid: number, createdAtMs: number | null) =>
+    call<ProcessDetails>("get_process_details", { pid, createdAtMs }),
 };
 
 async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
@@ -86,4 +96,6 @@ export const events = {
   onSystemMetrics: (h: (m: SystemMetrics) => void) => on(EVENTS.systemMetrics, h),
   onSystemMetricsError: (h: (e: AppError) => void) => on(EVENTS.systemMetricsError, h),
   onSettingsChanged: (h: (s: AppSettings) => void) => on(EVENTS.settingsChanged, h),
+  onProcessesUpdated: (h: (s: ProcessSummary) => void) => on(EVENTS.processesUpdated, h),
+  onProcessesError: (h: (e: AppError) => void) => on(EVENTS.processesError, h),
 };

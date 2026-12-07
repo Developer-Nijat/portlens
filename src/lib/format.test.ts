@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBuild, formatBytes, formatDuration, formatPercent, MISSING } from "./format";
+import {
+  formatBuild,
+  formatBytes,
+  formatClock,
+  formatCompactTime,
+  formatDuration,
+  formatPercent,
+  MISSING,
+} from "./format";
 
 describe("formatBytes", () => {
   it("scales by 1024", () => {
@@ -36,5 +44,17 @@ describe("formatBuild", () => {
   it("appends the UBR when known", () => {
     expect(formatBuild(26100, 2605)).toBe("26100.2605");
     expect(formatBuild(19045, null)).toBe("19045");
+  });
+});
+
+describe("formatCompactTime", () => {
+  it("shows only the time for today and adds the date otherwise", () => {
+    const now = new Date(2026, 11, 7, 22, 0, 0).getTime();
+    const today = new Date(2026, 11, 7, 9, 5, 7).getTime();
+    const earlier = new Date(2026, 10, 21, 22, 9, 0).getTime();
+    expect(formatCompactTime(today, now)).toBe(formatClock(today));
+    expect(formatCompactTime(earlier, now)).toMatch(/21/);
+    expect(formatCompactTime(earlier, now)).not.toBe(formatClock(earlier));
+    expect(formatCompactTime(null, now)).toBe("-");
   });
 });

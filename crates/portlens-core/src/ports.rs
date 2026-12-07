@@ -4,6 +4,7 @@
 //! Windows-specific code stays in `portlens-platform`.
 
 use crate::error::AppResult;
+use crate::process::{ProcessDetails, RawProcess};
 use crate::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
 
 /// Read-only access to machine-level information. Implementations must report
@@ -19,4 +20,14 @@ pub trait SystemInfoProvider: Send + Sync {
     /// Milliseconds since the system started.
     fn uptime_ms(&self) -> AppResult<u64>;
     fn privileges(&self) -> AppResult<PrivilegeInfo>;
+}
+
+/// Process enumeration. Implementations return every process Windows lists, marking the
+/// ones that cannot be queried instead of dropping them.
+pub trait ProcessProvider: Send + Sync {
+    fn snapshot(&self) -> AppResult<Vec<RawProcess>>;
+    /// Token user, elevation and architecture of one process. `created_at_ms` must match
+    /// the live process, so a reused PID is reported as exited instead of returning
+    /// details of a different program.
+    fn details(&self, pid: u32, created_at_ms: Option<i64>) -> AppResult<ProcessDetails>;
 }

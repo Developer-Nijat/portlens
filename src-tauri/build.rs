@@ -7,6 +7,8 @@ const COMMANDS: &[&str] = &[
     "get_system_metrics",
     "get_settings",
     "update_settings",
+    "get_process_snapshot",
+    "get_process_details",
 ];
 
 fn main() {

@@ -26,6 +26,10 @@ interface DataTableProps<T> {
   initialSort?: SortState;
   filterable?: boolean;
   filterPlaceholder?: string;
+  /** Extra controls rendered in the toolbar next to the filter. */
+  toolbar?: ReactNode;
+  /** Rendered above the rows, e.g. "312 of 340 rows". Receives the visible row count. */
+  caption?: (visible: number) => ReactNode;
   emptyMessage?: string;
   selectedKey?: string | null;
   onSelect?: (row: T) => void;
@@ -83,6 +87,8 @@ export function DataTable<T>({
   initialSort,
   filterable,
   filterPlaceholder = "Filter",
+  toolbar,
+  caption,
   emptyMessage = "No rows",
   selectedKey,
   onSelect,
@@ -105,19 +111,23 @@ export function DataTable<T>({
 
   return (
     <div>
-      {filterable && (
+      {(filterable || toolbar || caption) && (
         <div className="table-toolbar">
-          <label className="search">
-            <Search size={14} aria-hidden />
-            <input
-              className="input"
-              type="search"
-              value={query}
-              placeholder={filterPlaceholder}
-              aria-label={`${ariaLabel} filter`}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
+          {filterable && (
+            <label className="search">
+              <Search size={14} aria-hidden />
+              <input
+                className="input"
+                type="search"
+                value={query}
+                placeholder={filterPlaceholder}
+                aria-label={`${ariaLabel} filter`}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          )}
+          {toolbar}
+          {caption && <span className="table-toolbar__caption">{caption(visible.length)}</span>}
         </div>
       )}
       <div className="table-wrap">

@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use portlens_core::ports::SystemInfoProvider;
+use portlens_core::ports::{ProcessProvider, SystemInfoProvider};
 
 #[cfg(windows)]
 mod windows;
@@ -23,5 +23,17 @@ pub fn system_info_provider() -> Arc<dyn SystemInfoProvider> {
     #[cfg(not(windows))]
     {
         Arc::new(unsupported::UnsupportedSystemInfo)
+    }
+}
+
+/// Returns the process provider for the current platform.
+pub fn process_provider() -> Arc<dyn ProcessProvider> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::process::WindowsProcesses::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedProcesses)
     }
 }

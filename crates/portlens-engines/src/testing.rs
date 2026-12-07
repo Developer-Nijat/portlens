@@ -2,7 +2,8 @@
 
 use parking_lot::Mutex;
 use portlens_core::error::{AppError, AppResult, ErrorCode};
-use portlens_core::ports::SystemInfoProvider;
+use portlens_core::ports::{ProcessProvider, SystemInfoProvider};
+use portlens_core::process::{ProcessDetails, ProcessStatus, RawProcess};
 use portlens_core::system::{
     CpuArchitecture, CpuTimes, ElevationType, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo,
 };
@@ -72,6 +73,60 @@ impl SystemInfoProvider for FakeSystem {
         Ok(PrivilegeInfo {
             is_elevated: false,
             elevation_type: ElevationType::Limited,
+        })
+    }
+}
+
+pub(crate) fn raw_process(pid: u32, parent_pid: u32, created_at_ms: Option<i64>) -> RawProcess {
+    RawProcess {
+        pid,
+        parent_pid,
+        name: format!("p{pid}.exe"),
+        status: ProcessStatus::Running,
+        created_at_ms,
+        executable_path: Some(format!(r"C:\Apps\p{pid}.exe")),
+        cpu_time_100ns: Some(0),
+        working_set_bytes: Some(1 << 20),
+        private_bytes: Some(1 << 20),
+        thread_count: 1,
+        handle_count: Some(10),
+        session_id: Some(1),
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct FakeProcesses {
+    list: Mutex<Vec<RawProcess>>,
+    fails: Mutex<bool>,
+}
+
+impl FakeProcesses {
+    pub(crate) fn set(&self, list: Vec<RawProcess>) {
+        *self.list.lock() = list;
+    }
+    pub(crate) fn fail(&self) {
+        *self.fails.lock() = true;
+    }
+}
+
+impl ProcessProvider for FakeProcesses {
+    fn snapshot(&self) -> AppResult<Vec<RawProcess>> {
+        if *self.fails.lock() {
+            return Err(AppError::new(
+                ErrorCode::SystemQueryFailed,
+                "CreateToolhelp32Snapshot failed",
+            ));
+        }
+        Ok(self.list.lock().clone())
+    }
+    fn details(&self, pid: u32, created_at_ms: Option<i64>) -> AppResult<ProcessDetails> {
+        Ok(ProcessDetails {
+            pid,
+            created_at_ms,
+            user: None,
+            is_elevated: None,
+            architecture: None,
+            unavailable: vec![],
         })
     }
 }

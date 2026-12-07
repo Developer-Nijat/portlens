@@ -1,12 +1,15 @@
-//! Background sampling. Runs on its own thread so no Win32 call ever blocks the UI
-//! thread; results are pushed to the UI as Tauri events.
+//! Background work. Each monitoring task runs on its own thread with its own interval, so
+//! no Win32 or SQLite call ever blocks the UI thread and a slow task cannot delay another.
+//! Results are pushed to the UI as Tauri events.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use portlens_core::error::AppError;
 use portlens_core::time::now_unix_ms;
+use portlens_storage::repositories;
 use tauri::{AppHandle, Emitter};
 
 use crate::events;
@@ -17,64 +20,158 @@ enum Control {
     Stop,
 }
 
-pub struct SchedulerHandle {
+struct Worker {
+    name: &'static str,
     tx: Sender<Control>,
     thread: Option<JoinHandle<()>>,
 }
 
+pub struct SchedulerHandle {
+    workers: Vec<Worker>,
+}
+
 impl SchedulerHandle {
-    /// Wakes the worker so a changed interval applies immediately.
+    /// Wakes every worker so changed intervals apply immediately.
     pub fn reconfigure(&self) {
-        let _ = self.tx.send(Control::Reconfigure);
+        for w in &self.workers {
+            let _ = w.tx.send(Control::Reconfigure);
+        }
     }
 
     pub fn stop(mut self) {
-        let _ = self.tx.send(Control::Stop);
-        if let Some(t) = self.thread.take()
-            && t.join().is_err()
-        {
-            tracing::error!(target: "scheduler", "metrics worker panicked");
+        for w in &self.workers {
+            let _ = w.tx.send(Control::Stop);
+        }
+        for w in &mut self.workers {
+            if let Some(t) = w.thread.take()
+                && t.join().is_err()
+            {
+                tracing::error!(target: "scheduler", worker = w.name, "worker panicked");
+            }
         }
     }
 }
 
-pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
+/// Runs `tick` immediately and then every `interval()`; a control message wakes it early.
+fn spawn_periodic(
+    name: &'static str,
+    interval: impl Fn() -> Duration + Send + 'static,
+    mut tick: impl FnMut() + Send + 'static,
+) -> Worker {
     let (tx, rx) = mpsc::channel::<Control>();
     let thread = std::thread::Builder::new()
-        .name("portlens-metrics".into())
+        .name(format!("portlens-{name}"))
         .spawn(move || {
-            let mut failing = false;
             loop {
-                match state.system.sample(now_unix_ms()) {
-                    Ok(m) => {
-                        failing = false;
-                        if let Err(e) = app.emit(events::SYSTEM_METRICS, m) {
-                            tracing::warn!(target: "scheduler", error = %e, "emit failed");
-                        }
-                    }
-                    Err(err) => {
-                        // Report once per failure streak instead of flooding the log/UI.
-                        if !failing {
-                            tracing::warn!(target: "scheduler", code = %err.code, detail = ?err.detail, "metrics sample failed");
-                            let _ = app.emit(events::SYSTEM_METRICS_ERROR, &err);
-                        }
-                        failing = true;
-                    }
-                }
-                let secs = state.settings.read().metrics_refresh_secs.max(1);
-                match rx.recv_timeout(Duration::from_secs(u64::from(secs))) {
+                tick();
+                match rx.recv_timeout(interval()) {
                     Err(RecvTimeoutError::Timeout) | Ok(Control::Reconfigure) => {}
                     Ok(Control::Stop) | Err(RecvTimeoutError::Disconnected) => break,
                 }
             }
         });
-
     let thread = match thread {
         Ok(t) => Some(t),
         Err(e) => {
-            tracing::error!(target: "scheduler", error = %e, "could not start metrics worker");
+            tracing::error!(target: "scheduler", worker = name, error = %e, "could not start worker");
             None
         }
     };
-    SchedulerHandle { tx, thread }
+    Worker { name, tx, thread }
+}
+
+/// Reports an error once per failure streak instead of flooding the log and the UI.
+struct FailureStreak {
+    failing: bool,
+}
+
+impl FailureStreak {
+    fn ok(&mut self) {
+        self.failing = false;
+    }
+    fn fail(&mut self, app: &AppHandle, event: &str, what: &str, err: &AppError) {
+        if !self.failing {
+            tracing::warn!(target: "scheduler", code = %err.code, detail = ?err.detail, "{what} failed");
+            let _ = app.emit(event, err);
+        }
+        self.failing = true;
+    }
+}
+
+pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
+    let metrics = {
+        let (app, state, interval_state) = (app.clone(), state.clone(), state.clone());
+        let mut streak = FailureStreak { failing: false };
+        spawn_periodic(
+            "metrics",
+            move || secs(interval_state.settings.read().metrics_refresh_secs),
+            move || match state.system.sample(now_unix_ms()) {
+                Ok(m) => {
+                    streak.ok();
+                    emit(&app, events::SYSTEM_METRICS, m);
+                }
+                Err(e) => streak.fail(&app, events::SYSTEM_METRICS_ERROR, "metrics sample", &e),
+            },
+        )
+    };
+
+    let processes = {
+        let interval_state = state.clone();
+        let mut streak = FailureStreak { failing: false };
+        spawn_periodic(
+            "processes",
+            move || secs(interval_state.settings.read().process_refresh_secs),
+            move || {
+                let now = now_unix_ms();
+                match state.processes.refresh(now) {
+                    Ok(r) => {
+                        streak.ok();
+                        *state.process_error.write() = None;
+                        persist_processes(&state, &r, now);
+                        emit(&app, events::PROCESSES_UPDATED, &r.snapshot.summary);
+                    }
+                    Err(e) => {
+                        *state.process_error.write() = Some(e.clone());
+                        streak.fail(&app, events::PROCESSES_ERROR, "process snapshot", &e);
+                    }
+                }
+            },
+        )
+    };
+
+    SchedulerHandle {
+        workers: vec![metrics, processes],
+    }
+}
+
+/// Persistence failures are logged; monitoring continues without history (PRD 4.2).
+fn persist_processes(state: &AppState, r: &portlens_engines::process::ProcessRefresh, now: i64) {
+    let Ok(db) = &state.db else { return };
+    let result = db.with_conn(|c| {
+        if r.is_baseline {
+            let report = repositories::processes::record_baseline(c, &r.current, now)?;
+            tracing::info!(
+                target: "processes",
+                stored = report.upserted,
+                closed = report.marked_exited,
+                "process baseline recorded"
+            );
+            Ok(())
+        } else {
+            repositories::processes::record_changes(c, &r.started, &r.events, now).map(|_| ())
+        }
+    });
+    if let Err(e) = result {
+        tracing::warn!(target: "processes", error = %e, "process history not saved");
+    }
+}
+
+fn secs(v: u32) -> Duration {
+    Duration::from_secs(u64::from(v.max(1)))
+}
+
+fn emit<S: serde::Serialize + Clone>(app: &AppHandle, event: &str, payload: S) {
+    if let Err(e) = app.emit(event, payload) {
+        tracing::warn!(target: "scheduler", event, error = %e, "emit failed");
+    }
 }

@@ -1,17 +1,25 @@
 # Windows APIs, requirements and limitations
 
-## In use (phase 1)
+## In use
 
-| Data                | API                                                                            | Admin | Notes                                                                           |
-| ------------------- | ------------------------------------------------------------------------------ | ----- | ------------------------------------------------------------------------------- |
-| OS version, edition | `RegGetValueW` on `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`          | No    | Typed reads (`RRF_RT_REG_SZ`/`DWORD`); a type mismatch is reported, not misread |
-| Architecture        | `GetNativeSystemInfo`                                                          | No    | Native view, correct under WOW64                                                |
-| Logical processors  | `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`                                | No    | Counts >64 CPUs; falls back to `SYSTEM_INFO.dwNumberOfProcessors`               |
-| Physical memory     | `GlobalMemoryStatusEx`                                                         | No    |                                                                                 |
-| CPU utilisation     | `GetSystemTimes` (two samples)                                                 | No    | Kernel time includes idle: busy = (kernel + user - idle) / (kernel + user)      |
-| Uptime / boot time  | `GetTickCount64`                                                               | No    | Boot time = now - uptime                                                        |
-| Computer name       | `GetComputerNameExW(ComputerNameDnsHostname)`                                  | No    | Optional: `None` if unavailable                                                 |
-| Elevation state     | `OpenProcessToken` + `GetTokenInformation(TokenElevation, TokenElevationType)` | No    |                                                                                 |
+| Data                        | API                                                                                                    | Admin     | Notes                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------ | --------- | -------------------------------------------------------------------------------- |
+| OS version, edition         | `RegGetValueW` on `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`                                  | No        | Typed reads (`RRF_RT_REG_SZ`/`DWORD`); a type mismatch is reported, not misread  |
+| Architecture                | `GetNativeSystemInfo`                                                                                  | No        | Native view, correct under WOW64                                                 |
+| Logical processors          | `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`                                                        | No        | Counts >64 CPUs; falls back to `SYSTEM_INFO.dwNumberOfProcessors`                |
+| Physical memory             | `GlobalMemoryStatusEx`                                                                                 | No        |                                                                                  |
+| CPU utilisation             | `GetSystemTimes` (two samples)                                                                         | No        | Kernel time includes idle: busy = (kernel + user - idle) / (kernel + user)       |
+| Uptime / boot time          | `GetTickCount64`                                                                                       | No        | Boot time = now - uptime                                                         |
+| Computer name               | `GetComputerNameExW(ComputerNameDnsHostname)`                                                          | No        | Optional: `None` if unavailable                                                  |
+| Elevation state             | `OpenProcessToken` + `GetTokenInformation(TokenElevation, TokenElevationType)`                         | No        |                                                                                  |
+| Process list (2)            | `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)`, `Process32FirstW/NextW`                                | No        | Name, PID, parent PID, thread count for every process, including denied ones     |
+| Process handle (2)          | `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`                                                       | Sometimes | `ERROR_ACCESS_DENIED` -> "Access denied"; `ERROR_INVALID_PARAMETER` -> exited    |
+| Creation time, CPU time (2) | `GetProcessTimes`                                                                                      | Sometimes | A nonzero exit time means exited (a handle can keep an exited process queryable) |
+| Executable path (2)         | `QueryFullProcessImageNameW`                                                                           | Sometimes | Buffer grows to 32768 chars on `ERROR_INSUFFICIENT_BUFFER`                       |
+| Memory (2)                  | `GetProcessMemoryInfo(PROCESS_MEMORY_COUNTERS_EX)`                                                     | Sometimes | Working set and private bytes                                                    |
+| Handles, session (2)        | `GetProcessHandleCount`, `ProcessIdToSessionId`                                                        | Sometimes |                                                                                  |
+| User, elevation (2)         | `OpenProcessToken(TOKEN_QUERY)`, `GetTokenInformation(TokenUser, TokenElevation)`, `LookupAccountSidW` | Sometimes | On demand only (detail panel)                                                    |
+| Architecture (2)            | `IsWow64Process2`                                                                                      | Sometimes | On demand; `IMAGE_FILE_MACHINE_UNKNOWN` means native                             |
 
 ### Known Windows quirks handled
 
@@ -23,16 +31,14 @@
 
 ## Planned (later phases)
 
-| Phase | Data                       | API                                                                                                       | Admin               |
-| ----- | -------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------- |
-| 2     | Process enumeration        | `CreateToolhelp32Snapshot`, `Process32FirstW/NextW`                                                       | No                  |
-| 2/4   | Process metadata, CPU, RAM | `OpenProcess`, `QueryFullProcessImageNameW`, `GetProcessTimes`, `GetProcessMemoryInfo`, `IsWow64Process2` | Sometimes           |
-| 3     | TCP / UDP tables           | `GetExtendedTcpTable`, `GetExtendedUdpTable` (IPv4 + IPv6)                                                | Usually no          |
-| 4     | Signatures                 | `WinVerifyTrust` (+ SHA-256 hashing, cached)                                                              | No                  |
-| 5     | Events                     | ETW (provider-dependent), snapshot diffing as primary                                                     | Depends on provider |
-| 6     | Startup                    | Registry Run/RunOnce, Startup folders, Task Scheduler metadata                                            | Source-dependent    |
-| 6     | Camera/microphone          | `CapabilityAccessManager\ConsentStore` registry metadata                                                  | Source-dependent    |
-| 8     | Firewall                   | `INetFwPolicy2`, `INetFwRules`, `INetFwRule` (COM)                                                        | Yes, for changes    |
+| Phase | Data              | API                                                            | Admin               |
+| ----- | ----------------- | -------------------------------------------------------------- | ------------------- |
+| 3     | TCP / UDP tables  | `GetExtendedTcpTable`, `GetExtendedUdpTable` (IPv4 + IPv6)     | Usually no          |
+| 4     | Signatures        | `WinVerifyTrust` (+ SHA-256 hashing, cached)                   | No                  |
+| 5     | Events            | ETW (provider-dependent), snapshot diffing as primary          | Depends on provider |
+| 6     | Startup           | Registry Run/RunOnce, Startup folders, Task Scheduler metadata | Source-dependent    |
+| 6     | Camera/microphone | `CapabilityAccessManager\ConsentStore` registry metadata       | Source-dependent    |
+| 8     | Firewall          | `INetFwPolicy2`, `INetFwRules`, `INetFwRule` (COM)             | Yes, for changes    |
 
 ## Hard limitations (by design or by Windows)
 
@@ -41,8 +47,18 @@
   timestamps), labelled best-effort, and "Limited visibility" otherwise.
 - **UDP** is connectionless: endpoints have no remote peer or state.
 - A **firewall rule** filters traffic; it does not close a port.
-- **Process access**: protected processes and other users' processes can deny
-  `PROCESS_QUERY_LIMITED_INFORMATION`; this will be shown as "Access denied", not hidden.
+- **Process access**: protected processes and other users' processes deny
+  `PROCESS_QUERY_LIMITED_INFORMATION` to a standard user (on a typical Windows 11 machine
+  about half of all processes, mostly services). They are listed as "Access denied" with name,
+  PID, parent PID and threads from Toolhelp; nothing else is guessed. Some stay protected even
+  when elevated.
+- **Process lifecycle** is detected by snapshot diffing (every `processRefreshSecs`). Exit times
+  are detection times; a process that starts and exits between two snapshots is not seen.
+  Exact real-time lifecycle needs ETW (phase 5, provider-dependent).
+- **Architecture**: an x64 process emulated on ARM64 is reported by `IsWow64Process2` as
+  native (unknown machine), so it shows the native architecture.
+- **CPU %** per process is its share of total CPU capacity (all logical processors = 100%), the
+  same scale as the system CPU figure.
 - No packet capture, no payload inspection, no TLS decryption, no kernel driver.
 
 ## Supported Windows versions

@@ -37,9 +37,14 @@ Dependency rules:
 
 - **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
   (`commands::blocking`), so the UI thread never waits on a system call.
-- **Scheduler** (`src-tauri/src/scheduler.rs`): a dedicated thread samples system metrics at
-  the configured interval and pushes `portlens://system-metrics` events. Interval changes wake
-  it immediately through a control channel; shutdown joins it.
+- **Scheduler** (`src-tauri/src/scheduler.rs`): one thread per monitoring task (metrics,
+  processes), each with its own interval from settings, so a slow task cannot delay another.
+  Each pushes an update event and reports errors once per failure streak. Interval changes wake
+  the workers through their control channels; shutdown joins them.
+- **Process pipeline**: `ProcessEngine::refresh` diffs the new Toolhelp snapshot against the
+  previous one (the first is a silent baseline), then the worker persists the baseline or the
+  changes and emits a summary. The UI fetches the full list only while the Processes view is
+  open.
 - **Engines are the single source of truth**: UI requests read the engine's latest sample
   instead of sampling again, keeping CPU deltas on a regular interval (PRD FR-01).
 - **Failure isolation**: if the database cannot be opened, `AppState.db` holds the error,

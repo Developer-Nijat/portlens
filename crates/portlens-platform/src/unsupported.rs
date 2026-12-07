@@ -1,7 +1,8 @@
 //! Non-Windows fallback: every query reports an explicit unsupported state.
 
 use portlens_core::error::{AppError, AppResult, ErrorCode};
-use portlens_core::ports::SystemInfoProvider;
+use portlens_core::ports::{ProcessProvider, SystemInfoProvider};
+use portlens_core::process::{ProcessDetails, RawProcess};
 use portlens_core::system::{CpuTimes, HardwareInfo, MemoryStatus, OsInfo, PrivilegeInfo};
 
 pub struct UnsupportedSystemInfo;
@@ -33,6 +34,17 @@ impl SystemInfoProvider for UnsupportedSystemInfo {
         unsupported()
     }
     fn privileges(&self) -> AppResult<PrivilegeInfo> {
+        unsupported()
+    }
+}
+
+pub struct UnsupportedProcesses;
+
+impl ProcessProvider for UnsupportedProcesses {
+    fn snapshot(&self) -> AppResult<Vec<RawProcess>> {
+        unsupported()
+    }
+    fn details(&self, _pid: u32, _created_at_ms: Option<i64>) -> AppResult<ProcessDetails> {
         unsupported()
     }
 }

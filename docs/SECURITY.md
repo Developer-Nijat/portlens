@@ -14,10 +14,13 @@
 
 - Tauri app manifest (`src-tauri/build.rs`) declares every command, which makes commands
   deny-by-default. `capabilities/default.json` grants only:
-  `core:event:allow-listen`, `core:event:allow-unlisten` and the five PortLens commands.
+  `core:event:allow-listen`, `core:event:allow-unlisten` and the PortLens
+  commands listed in [API.md](API.md).
 - No Tauri plugins are enabled (no shell, fs, http, dialog, opener).
 - Command input is validated in Rust: DTOs use `deny_unknown_fields`, settings ranges are
   checked by `AppSettings::validate` before persisting.
+- `get_process_details` takes a PID plus the creation time the UI saw, so a reused PID can
+  never return another process' token data. It only reads (query-limited access, `TOKEN_QUERY`).
 - Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
   and `plugin:window|close` are rejected; `update_settings` with an extra field or an
   out-of-range value is rejected with nothing written.

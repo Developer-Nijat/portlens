@@ -1,0 +1,176 @@
+import { X } from "lucide-react";
+import { useEffect } from "react";
+
+import { Badge } from "../../components/shared/Badge";
+import { Card } from "../../components/shared/Card";
+import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
+import {
+  MISSING,
+  formatBytes,
+  formatDuration,
+  formatPercent,
+  formatTimestamp,
+} from "../../lib/format";
+import { useProcessStore } from "../../stores/processStore";
+import type { ProcessDetails } from "../../types/generated/ProcessDetails";
+import type { ProcessInfo } from "../../types/generated/ProcessInfo";
+import { STATUS_HELP, STATUS_LABEL, STATUS_TONE, childrenOf, describeParent } from "./processModel";
+
+interface Props {
+  process: ProcessInfo;
+  /** True when the instance is no longer in the latest snapshot. */
+  exited: boolean;
+  all: readonly ProcessInfo[];
+  onSelect: (p: ProcessInfo) => void;
+  onClose: () => void;
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="detail-section">
+      <h3 className="detail-section__title">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function yesNo(v: boolean | null): string {
+  return v == null ? MISSING : v ? "Yes" : "No";
+}
+
+function Identity({ details }: { details: ProcessDetails }) {
+  return (
+    <>
+      <dl className="kv">
+        <dt>User</dt>
+        <dd title={details.user ?? undefined}>{details.user ?? MISSING}</dd>
+        <dt>Elevated</dt>
+        <dd>{yesNo(details.isElevated)}</dd>
+        <dt>Architecture</dt>
+        <dd>{details.architecture ?? MISSING}</dd>
+      </dl>
+      {details.unavailable.length > 0 && (
+        <ul className="muted-list" aria-label="Unavailable fields">
+          {details.unavailable.map((u) => (
+            <li key={u}>{u}</li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function ProcessDetailPanel({ process: p, exited, all, onSelect, onClose }: Props) {
+  const details = useProcessStore((s) => s.details[p.uid]);
+  const loadDetails = useProcessStore((s) => s.loadDetails);
+
+  useEffect(() => {
+    if (!exited) void loadDetails(p);
+    // Load once per instance; `p` changes identity on every refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.uid, exited, loadDetails]);
+
+  const children = childrenOf(all, p);
+
+  return (
+    <Card
+      title={p.name}
+      subtitle={`PID ${p.pid}`}
+      actions={
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={onClose}
+          aria-label="Close details"
+        >
+          <X size={14} aria-hidden />
+        </button>
+      }
+    >
+      {exited ? (
+        <StatePanel variant="info" title="This process is no longer running">
+          Values below are from the last snapshot that contained it.
+        </StatePanel>
+      ) : (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Badge tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</Badge>
+        </div>
+      )}
+      {p.status !== "running" && !exited && (
+        <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
+          {STATUS_HELP[p.status]}
+        </p>
+      )}
+
+      <Section title="Overview">
+        <dl className="kv">
+          <dt>Parent</dt>
+          <dd title={describeParent(p)}>{describeParent(p)}</dd>
+          <dt>Started</dt>
+          <dd>{formatTimestamp(p.createdAtMs)}</dd>
+          <dt>Session</dt>
+          <dd>{p.sessionId ?? MISSING}</dd>
+          <dt>First seen</dt>
+          <dd>{formatTimestamp(p.firstSeenMs)}</dd>
+        </dl>
+      </Section>
+
+      <Section title="Executable">
+        <div className="detail-path">{p.executablePath ?? MISSING}</div>
+        <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
+          SHA-256 and Authenticode signature checks arrive in phase 4.
+        </p>
+      </Section>
+
+      <Section title="Resources">
+        <dl className="kv">
+          <dt>CPU</dt>
+          <dd>{formatPercent(p.cpuPercent)}</dd>
+          <dt>CPU time</dt>
+          <dd>{formatDuration(p.cpuTimeMs)}</dd>
+          <dt>Working set</dt>
+          <dd>{formatBytes(p.workingSetBytes)}</dd>
+          <dt>Private bytes</dt>
+          <dd>{formatBytes(p.privateBytes)}</dd>
+          <dt>Threads</dt>
+          <dd>{p.threadCount}</dd>
+          <dt>Handles</dt>
+          <dd>{p.handleCount ?? MISSING}</dd>
+        </dl>
+      </Section>
+
+      <Section title="Identity">
+        {exited && <p className="muted">Not available after the process exited.</p>}
+        {!exited && (!details || details.status === "loading") && (
+          <p className="muted">Reading the process token</p>
+        )}
+        {!exited && details?.status === "ready" && <Identity details={details.data} />}
+        {!exited && details?.status === "error" && <ErrorPanel error={details.error} />}
+      </Section>
+
+      <Section title={`Child processes (${children.length})`}>
+        {children.length === 0 ? (
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            No running child processes.
+          </p>
+        ) : (
+          <ul className="link-list">
+            {children.map((c) => (
+              <li key={c.uid}>
+                <button type="button" className="link-btn" onClick={() => onSelect(c)}>
+                  {c.name} <span className="muted">PID {c.pid}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="Network and security">
+        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          Connections owned by this process arrive in phase 3; security findings in phase 7.
+        </p>
+      </Section>
+    </Card>
+  );
+}

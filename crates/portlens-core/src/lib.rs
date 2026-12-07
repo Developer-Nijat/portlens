@@ -1,7 +1,8 @@
 //! PortLens core: the shared vocabulary of every layer.
 //!
 //! This crate has no operating-system dependencies. It defines:
-//! - domain models and the DTOs that cross the Tauri IPC boundary (`system`, `settings`, `status`),
+//! - domain models and the DTOs that cross the Tauri IPC boundary (`system`, `process`,
+//!   `settings`, `status`),
 //! - the typed error model with stable `PL-*` codes (`error`),
 //! - the "port" traits that platform adapters implement and engines consume (`ports`),
 //! - time helpers shared by all layers (`time`).
@@ -10,6 +11,7 @@
 
 pub mod error;
 pub mod ports;
+pub mod process;
 pub mod settings;
 pub mod status;
 pub mod system;

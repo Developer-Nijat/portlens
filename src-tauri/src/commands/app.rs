@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use portlens_core::error::AppError;
+use portlens_core::process::ProcessSummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
 use portlens_core::system::{OsInfo, PrivilegeInfo};
 use tauri::State;
@@ -18,6 +19,13 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
             Err(e) => Err(e.clone()),
         };
         let privileges = os.as_ref().ok().map(|i| i.privileges);
+        let latest = state.processes.latest();
+        let process_error = state.process_error.read().clone();
+        let processes = match (&process_error, &latest) {
+            (Some(e), _) => ProcessHealth::Failed(e),
+            (None, Some(s)) => ProcessHealth::Running(&s.summary),
+            (None, None) => ProcessHealth::Pending,
+        };
         Ok(AppStatus {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             started_at_ms: state.started_at_ms,
@@ -25,6 +33,7 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                 os.as_ref().map(|i| &i.os),
                 database.as_ref(),
                 privileges.as_ref(),
+                processes,
             ),
             database: database.ok(),
             privileges,
@@ -33,12 +42,20 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
     .await
 }
 
+/// State of the process engine as seen by the status command.
+pub(crate) enum ProcessHealth<'a> {
+    Pending,
+    Running(&'a ProcessSummary),
+    Failed(&'a AppError),
+}
+
 /// Module health shown in the UI. Modules that are not built yet are reported as
 /// `Planned` with no data, never as active.
 pub(crate) fn module_statuses(
     os: Result<&OsInfo, &AppError>,
     db: Result<&DatabaseStatus, &AppError>,
     privileges: Option<&PrivilegeInfo>,
+    processes: ProcessHealth<'_>,
 ) -> Vec<ModuleStatus> {
     let system = match os {
         Ok(os) if os.is_supported => (
@@ -80,6 +97,29 @@ pub(crate) fn module_statuses(
             format!("{}: {}", e.code, e.message),
         ),
     };
+    let processes = match processes {
+        ProcessHealth::Pending => (
+            ModuleState::Active,
+            "Waiting for the first process snapshot".to_string(),
+        ),
+        ProcessHealth::Running(s) if s.access_denied == 0 => (
+            ModuleState::Active,
+            format!("{} processes with full metadata", s.total),
+        ),
+        // Protected and other users' processes cannot be opened by a standard user and
+        // some not even when elevated: that is a permission limit, reported as such.
+        ProcessHealth::Running(s) => (
+            ModuleState::Degraded,
+            format!(
+                "{} processes; {} with limited metadata (access denied by Windows)",
+                s.total, s.access_denied
+            ),
+        ),
+        ProcessHealth::Failed(e) => (
+            ModuleState::Unavailable,
+            format!("{}: {}", e.code, e.message),
+        ),
+    };
     let firewall_note = match privileges {
         Some(p) if p.is_elevated => "Planned for phase 8.",
         _ => {
@@ -98,7 +138,7 @@ pub(crate) fn module_statuses(
     vec![
         m(ModuleId::System, "System information", system, 1),
         m(ModuleId::Storage, "Local database", storage, 1),
-        m(ModuleId::Processes, "Process engine", planned(2), 2),
+        m(ModuleId::Processes, "Process engine", processes, 2),
         m(ModuleId::Network, "Network engine", planned(3), 3),
         m(ModuleId::Ports, "Port mapping", planned(3), 3),
         m(ModuleId::Events, "Event engine", planned(5), 5),
@@ -154,12 +194,12 @@ mod tests {
     fn healthy_system_reports_active_core_and_planned_rest() {
         let o = os(26_100, true);
         let d = db(true);
-        let list = module_statuses(Ok(&o), Ok(&d), None);
+        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Pending);
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Active);
         for id in [
             ModuleId::Network,
-            ModuleId::Processes,
+            ModuleId::Ports,
             ModuleId::Firewall,
             ModuleId::Security,
         ] {
@@ -178,7 +218,7 @@ mod tests {
             "The local database is unavailable",
         );
         let o = os(9_600, false);
-        let list = module_statuses(Ok(&o), Err(&err), None);
+        let list = module_statuses(Ok(&o), Err(&err), None, ProcessHealth::Pending);
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Unavailable);
         let storage = list.iter().find(|m| m.id == ModuleId::Storage).unwrap();
         assert_eq!(storage.state, ModuleState::Unavailable);
@@ -189,7 +229,7 @@ mod tests {
     fn integrity_failure_is_degraded() {
         let o = os(26_100, true);
         let d = db(false);
-        let list = module_statuses(Ok(&o), Ok(&d), None);
+        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Pending);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Degraded);
     }
 
@@ -201,8 +241,41 @@ mod tests {
             is_elevated: false,
             elevation_type: ElevationType::Limited,
         };
-        let list = module_statuses(Ok(&o), Ok(&d), Some(&p));
+        let list = module_statuses(Ok(&o), Ok(&d), Some(&p), ProcessHealth::Pending);
         let fw = list.iter().find(|m| m.id == ModuleId::Firewall).unwrap();
         assert!(fw.detail.contains("elevation"));
+    }
+
+    fn summary(total: u32, denied: u32) -> ProcessSummary {
+        ProcessSummary {
+            collected_at_ms: 1,
+            total,
+            access_denied: denied,
+            metadata_unavailable: 0,
+            started_since_launch: 0,
+            exited_since_launch: 0,
+        }
+    }
+
+    #[test]
+    fn process_module_reports_permission_limits() {
+        let o = os(26_100, true);
+        let d = db(true);
+        let full = summary(120, 0);
+        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Running(&full));
+        assert_eq!(state_of(&list, ModuleId::Processes), ModuleState::Active);
+
+        let limited = summary(120, 14);
+        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Running(&limited));
+        let p = list.iter().find(|m| m.id == ModuleId::Processes).unwrap();
+        assert_eq!(p.state, ModuleState::Degraded);
+        assert!(p.detail.contains("14") && p.detail.contains("access denied"));
+
+        let err = AppError::new(ErrorCode::SystemQueryFailed, "Process list unavailable");
+        let list = module_statuses(Ok(&o), Ok(&d), None, ProcessHealth::Failed(&err));
+        assert_eq!(
+            state_of(&list, ModuleId::Processes),
+            ModuleState::Unavailable
+        );
     }
 }

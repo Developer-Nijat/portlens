@@ -3,6 +3,7 @@
 //! is unit-testable with fakes. Later phases add network, process, privacy, security,
 //! firewall and event engines here.
 
+pub mod process;
 pub mod system;
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use parking_lot::{Mutex, RwLock};
 use portlens_core::error::AppError;
 use portlens_core::settings::AppSettings;
 use portlens_core::time::now_unix_ms;
+use portlens_engines::process::ProcessEngine;
 use portlens_engines::system::SystemEngine;
 use portlens_storage::{Database, repositories};
 use tracing_appender::non_blocking::WorkerGuard;
@@ -21,6 +22,9 @@ pub struct AppState {
     /// working and the UI shows PL-DB-001 with the reason.
     pub db: Result<Arc<Database>, AppError>,
     pub system: Arc<SystemEngine>,
+    pub processes: Arc<ProcessEngine>,
+    /// Last process snapshot error, cleared on the next success.
+    pub process_error: RwLock<Option<AppError>>,
     pub settings: RwLock<AppSettings>,
     scheduler: Mutex<Option<SchedulerHandle>>,
     _log_guard: Option<WorkerGuard>,
@@ -56,10 +60,16 @@ impl AppState {
             Err(_) => AppSettings::default(),
         };
 
+        let system_provider = portlens_platform::system_info_provider();
         Self {
             started_at_ms,
             db,
-            system: Arc::new(SystemEngine::new(portlens_platform::system_info_provider())),
+            system: Arc::new(SystemEngine::new(system_provider.clone())),
+            processes: Arc::new(ProcessEngine::new(
+                portlens_platform::process_provider(),
+                system_provider,
+            )),
+            process_error: RwLock::new(None),
             settings: RwLock::new(settings),
             scheduler: Mutex::new(None),
             _log_guard: log_guard,

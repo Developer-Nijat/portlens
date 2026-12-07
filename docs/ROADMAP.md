@@ -19,13 +19,21 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 - [x] Dashboard and Settings with real data; other views show honest planned states
 - [x] Unit + real-API integration tests; lint, format, typecheck; Windows debug build verified
 
-## Phase 2: Process engine
+## Phase 2: Process engine (done)
 
-- [ ] Toolhelp enumeration, PID + parent PID, executable path, creation time
-- [ ] Process identity (PID, creation time) and PID reuse handling
-- [ ] Access-denied / exited / metadata-unavailable states
-- [ ] Process lifecycle diffing (start/exit) and `processes` persistence
-- [ ] Processes view: dense table, detail panel
+- [x] Toolhelp enumeration, PID + parent PID, executable path, creation time
+- [x] Process identity `(PID, creation time)`; parent resolution detects PID reuse
+- [x] Access-denied / exited / metadata-unavailable states, reported per process
+- [x] Per-process CPU (delta against system time) and memory, threads, handles, session
+      (moved here from phase 4, as PRD phase 02 lists process CPU/RAM)
+- [x] On-demand details: token user, elevation, architecture (`IsWow64Process2`)
+- [x] Lifecycle diffing (start/exit) against a silent baseline; `processes` and
+      `process_events` persistence with dedup keys; no command lines stored
+- [x] Per-task scheduler workers (metrics, processes) with failure-streak error events
+- [x] Processes view: filterable/sortable table, access filter, pause, detail panel with
+      children, recent starts/exits; Dashboard process KPI; module status reports limits
+- [x] Unit tests (identity, parent resolution, diffing, CPU, repository) and real-API
+      integration tests (own process, System/Idle, child start/exit, snapshot < 1 s)
 
 ## Phase 3: Network engine
 
@@ -36,7 +44,6 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 
 ## Phase 4: Process intelligence
 
-- [ ] Per-process CPU (delta) and memory
 - [ ] SHA-256 and `WinVerifyTrust`, publisher, signature cache with invalidation
 - [ ] Associated connections in the process detail panel
 

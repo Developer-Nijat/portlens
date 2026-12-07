@@ -45,6 +45,17 @@ canonical text; enumerations are enforced with `CHECK`.
 | `app_settings`      | One JSON value per key (`json_valid` enforced)                                                                                                                                                                         |
 | `schema_migrations` | Applied migrations with checksums                                                                                                                                                                                      |
 
+### Process rows (phase 2)
+
+- A `processes` row is written only when the creation time is known, because
+  `(pid, created_at)` is the identity. Access-denied processes are not given an invented
+  identity; their lifecycle events are stored with `process_id = NULL`, and their dedup key
+  includes the detection time.
+- On start-up the baseline upserts every live process and marks rows that are no longer alive
+  as `exited` with `exited_at = NULL` (they exited while PortLens was not running; the time is
+  unknown, so none is recorded).
+- Command lines are never stored (`recordCommandLines` is off and not yet collected).
+
 Foreign keys from history tables use `ON DELETE SET NULL`, so retention cleanup of old
 processes never cascades into deleting security history.
 

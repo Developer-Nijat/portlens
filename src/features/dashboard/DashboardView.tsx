@@ -1,9 +1,10 @@
-import { Cable, Clock, Cpu, MemoryStick, Network, Radio } from "lucide-react";
+import { Boxes, Cable, Clock, Cpu, MemoryStick, Network, Radio } from "lucide-react";
 
 import { Card } from "../../components/shared/Card";
 import { KpiCard } from "../../components/shared/KpiCard";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatBytes, formatDuration, formatPercent } from "../../lib/format";
+import { useProcessStore } from "../../stores/processStore";
 import { useSystemStore } from "../../stores/systemStore";
 import { ModuleStatusTable } from "./ModuleStatusTable";
 import { ResourceChart } from "./ResourceChart";
@@ -14,6 +15,7 @@ export function DashboardView() {
   const metricsError = useSystemStore((s) => s.metricsError);
   const appStatus = useSystemStore((s) => s.appStatus);
   const latest = metrics.at(-1);
+  const processes = useProcessStore((s) => s.summary);
 
   return (
     <div className="page">
@@ -49,6 +51,18 @@ export function DashboardView() {
           icon={Clock}
           value={latest ? formatDuration(latest.uptimeMs) : null}
           hint="Since last Windows start"
+        />
+        <KpiCard
+          label="Processes"
+          icon={Boxes}
+          value={processes ? String(processes.total) : null}
+          hint={
+            processes
+              ? processes.accessDenied > 0
+                ? `${processes.accessDenied} with limited access`
+                : "All with full metadata"
+              : "Waiting for the first snapshot"
+          }
         />
         {/* Network KPIs stay explicitly unavailable until the network engine exists (phase 3). */}
         <KpiCard

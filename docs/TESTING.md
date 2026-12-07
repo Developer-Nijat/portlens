@@ -16,7 +16,19 @@ Run everything: `npm run verify`.
 
 Formatters, IPC error normalization and the explicit "not in desktop runtime" state,
 `DataTable` sorting (nulls last), filtering and header interaction, store history bounds and
-de-duplication, settings validation, privilege descriptions.
+de-duplication, settings validation, privilege descriptions, process access filters, parent
+description and child matching by instance, and the Processes view (limited-access notice,
+filter, details with identity and children, exited selection, pause).
+
+## Phase 2 manual verification (performed)
+
+1. Processes view lists ~310 real processes; sorting, filtering and the access filter work.
+2. As a standard user ~190 processes are "Access denied" and are shown as such with "-" for
+   unreadable fields; the module status is "Degraded" with the count.
+3. Detail panel: own-user process shows `DOMAIN\user`, elevation and x64; `lsass.exe` shows
+   access denied with no invented values.
+4. Starts/exits appear in "Recent starts and exits"; `processes` and `process_events` rows are
+   written (only instances with a known creation time get a `processes` row).
 
 ## Phase 1 manual verification (performed)
 
@@ -33,6 +45,7 @@ which only sees the PortLens page.
 
 ## Planned
 
+- Phase 2 (later): elevated run comparison of access-denied counts.
 - Phase 3: loopback TCP listener / UDP socket tests to verify PID-to-port mapping.
 - Phase 4: signed vs unsigned test executables; cache invalidation on file change.
 - Phase 8: firewall rule create/read/delete against a test executable (elevated test run).

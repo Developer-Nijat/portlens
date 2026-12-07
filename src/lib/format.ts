@@ -47,6 +47,20 @@ export function formatTimestamp(ms: number | null | undefined): string {
   });
 }
 
+/** Time only for timestamps on the same local day as `now`, otherwise "Dec 07 21:09". */
+export function formatCompactTime(ms: number | null | undefined, now = Date.now()): string {
+  if (ms == null || !Number.isFinite(ms)) return MISSING;
+  const d = new Date(ms);
+  if (d.toDateString() === new Date(now).toDateString()) return formatClock(ms);
+  const date = d.toLocaleDateString(undefined, { month: "short", day: "2-digit" });
+  const time = d.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return `${date} ${time}`;
+}
+
 export function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, {
     hour: "2-digit",

@@ -19,7 +19,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "bindings": "cargo test -p portlens-core --quiet export_bindings && prettier --write src/types/generated",
+    "bindings": "cargo test -p portlens-core --quiet export_bindings",
     "rust:fmt": "cargo fmt --all -- --check",
     "rust:lint": "cargo clippy --workspace --all-targets -- -D warnings",
     "rust:test": "cargo test --workspace",

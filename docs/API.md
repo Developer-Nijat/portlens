@@ -15,21 +15,25 @@ type AppError = { code: ErrorCode; message: string; detail?: string };
 Each command is declared in `src-tauri/build.rs` and granted in
 `src-tauri/capabilities/default.json`. Anything else is denied by Tauri.
 
-| Command              | Args                        | Returns         | Notes                                             |
-| -------------------- | --------------------------- | --------------- | ------------------------------------------------- |
-| `get_app_status`     | none                        | `AppStatus`     | Version, DB status, privileges, module states     |
-| `get_system_info`    | none                        | `SystemInfo`    | OS, hardware, computer name, boot time, elevation |
-| `get_system_metrics` | none                        | `SystemMetrics` | Latest scheduler sample (samples once if none)    |
-| `get_settings`       | none                        | `AppSettings`   |                                                   |
-| `update_settings`    | `{ settings: AppSettings }` | `AppSettings`   | Unknown fields rejected; ranges validated in Rust |
+| Command                | Args                        | Returns                   | Notes                                                                                                                                                         |
+| ---------------------- | --------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_app_status`       | none                        | `AppStatus`               | Version, DB status, privileges, module states                                                                                                                 |
+| `get_system_info`      | none                        | `SystemInfo`              | OS, hardware, computer name, boot time, elevation                                                                                                             |
+| `get_system_metrics`   | none                        | `SystemMetrics`           | Latest scheduler sample (samples once if none)                                                                                                                |
+| `get_settings`         | none                        | `AppSettings`             |                                                                                                                                                               |
+| `update_settings`      | `{ settings: AppSettings }` | `AppSettings`             | Unknown fields rejected; ranges validated in Rust                                                                                                             |
+| `get_process_snapshot` | none                        | `ProcessSnapshot \| null` | Latest scheduler snapshot; `null` before the first one                                                                                                        |
+| `get_process_details`  | `{ pid, createdAtMs }`      | `ProcessDetails`          | Token user, elevation, architecture. `createdAtMs` must match the live instance, else `PL-PROC-002`; access denied returns `Ok` with reasons in `unavailable` |
 
 ## Events (Rust to UI)
 
-| Event                             | Payload         | When                              |
-| --------------------------------- | --------------- | --------------------------------- |
-| `portlens://system-metrics`       | `SystemMetrics` | Every `metricsRefreshSecs`        |
-| `portlens://system-metrics-error` | `AppError`      | First failure of a failure streak |
-| `portlens://settings-changed`     | `AppSettings`   | After `update_settings` succeeds  |
+| Event                             | Payload          | When                                                                     |
+| --------------------------------- | ---------------- | ------------------------------------------------------------------------ |
+| `portlens://system-metrics`       | `SystemMetrics`  | Every `metricsRefreshSecs`                                               |
+| `portlens://system-metrics-error` | `AppError`       | First failure of a failure streak                                        |
+| `portlens://processes-updated`    | `ProcessSummary` | Every `processRefreshSecs`; the Processes view then fetches the snapshot |
+| `portlens://processes-error`      | `AppError`       | First failure of a failure streak                                        |
+| `portlens://settings-changed`     | `AppSettings`    | After `update_settings` succeeds                                         |
 
 ## Error codes
 
