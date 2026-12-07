@@ -62,10 +62,20 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 - [x] Signature column, executable details, publisher in Port Manager
 - [x] Process resource metrics and associated connections (delivered in phases 2 and 3)
 
-## Phase 5: Event engine
+## Phase 5: Event engine (done)
 
-- [ ] Event deduplication, activity timeline, retention cleanup in batches
-- [ ] ETW discovery behind the `etw` feature, snapshot fallback
+- [x] Event sources: snapshot comparison (primary) for process starts/exits, listening port
+      changes and TCP connections opened/closed; events are de-duplicated by `dedup_key`
+- [x] ETW discovery: provider registration (`TdhEnumerateProviders`) and real-time session
+      permission probe (`StartTraceW`, stopped at once); denied for standard users and shown
+      as PL-ETW-001 with the snapshot fallback. Consuming ETW events is not implemented
+- [x] Activity timeline over the history tables: type filters, time range, search, paging,
+      exact vs detection time marked
+- [x] Hourly activity statistics (24 h dashboard chart, FR-008)
+- [x] Retention cleanup in batches of 2000 rows at start-up and hourly; open alerts are kept
+- [x] Migration 0003: `connections.baseline` so connections already open at start-up are not
+      reported as new; owner backfill for sockets opened before the process snapshot saw
+      their process
 
 ## Phase 6: Privacy engine
 

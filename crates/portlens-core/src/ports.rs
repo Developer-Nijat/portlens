@@ -4,6 +4,7 @@
 //! Windows-specific code stays in `portlens-platform`.
 
 use crate::error::AppResult;
+use crate::events::EtwStatus;
 use crate::network::RawNetworkTables;
 use crate::process::{ProcessDetails, RawProcess};
 use crate::signature::{FileStamp, SignatureInfo};
@@ -49,4 +50,9 @@ pub trait FileIntelProvider: Send + Sync {
     /// Authenticode status (embedded signature, then Windows catalog). Revocation is not
     /// checked online: no network request is made.
     fn verify(&self, path: &str) -> AppResult<SignatureInfo>;
+}
+
+/// ETW availability: registered providers and whether a real-time session may be created.
+pub trait EtwProbe: Send + Sync {
+    fn probe(&self) -> AppResult<EtwStatus>;
 }

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use parking_lot::{Mutex, RwLock};
 use portlens_core::error::AppError;
+use portlens_core::events::{EtwStatus, RetentionReport};
 use portlens_core::settings::AppSettings;
 use portlens_core::time::now_unix_ms;
 use portlens_engines::intel::IntelEngine;
@@ -31,6 +32,10 @@ pub struct AppState {
     pub network_error: RwLock<Option<AppError>>,
     pub intel: Arc<IntelEngine>,
     pub settings: RwLock<AppSettings>,
+    /// ETW probe result (filled by the maintenance worker; `Err` keeps the reason).
+    pub etw: RwLock<Option<Result<EtwStatus, AppError>>>,
+    /// Last retention run: (time, report).
+    pub last_retention: RwLock<Option<(i64, RetentionReport)>>,
     scheduler: Mutex<Option<SchedulerHandle>>,
     _log_guard: Option<WorkerGuard>,
 }
@@ -92,6 +97,8 @@ impl AppState {
             processes,
             process_error: RwLock::new(None),
             settings: RwLock::new(settings),
+            etw: RwLock::new(None),
+            last_retention: RwLock::new(None),
             scheduler: Mutex::new(None),
             _log_guard: log_guard,
         }

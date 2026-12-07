@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use portlens_core::error::AppError;
+use portlens_core::events::{EtwStatus, SessionAccess};
 use portlens_core::network::NetworkSummary;
 use portlens_core::process::ProcessSummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
@@ -34,6 +35,7 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
             (None, Some(s)) => NetworkHealth::Running(&s.summary),
             (None, None) => NetworkHealth::Pending,
         };
+        let etw = state.etw.read().clone();
         Ok(AppStatus {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             started_at_ms: state.started_at_ms,
@@ -43,6 +45,7 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                 privileges.as_ref(),
                 processes,
                 network,
+                etw.as_ref().map(|r| r.as_ref()),
             ),
             database: database.ok(),
             privileges,
@@ -72,6 +75,7 @@ pub(crate) fn module_statuses(
     privileges: Option<&PrivilegeInfo>,
     processes: ProcessHealth<'_>,
     network: NetworkHealth<'_>,
+    etw: Option<Result<&EtwStatus, &AppError>>,
 ) -> Vec<ModuleStatus> {
     let system = match os {
         Ok(os) if os.is_supported => (
@@ -185,6 +189,26 @@ pub(crate) fn module_statuses(
             (f(), f())
         }
     };
+    // Snapshot comparison is the event source in every case; ETW only adds a note.
+    let events = (
+        ModuleState::Active,
+        match etw {
+            None => "Snapshot comparison; ETW probe pending".to_string(),
+            Some(Ok(s)) => match s.session_access {
+                SessionAccess::Allowed => {
+                    "Snapshot comparison; ETW sessions are allowed but not used yet".to_string()
+                }
+                SessionAccess::Denied => {
+                    "Snapshot comparison; ETW real-time sessions need administrator rights (PL-ETW-001)"
+                        .to_string()
+                }
+                SessionAccess::Failed => {
+                    "Snapshot comparison; ETW session probe failed (PL-ETW-001)".to_string()
+                }
+            },
+            Some(Err(e)) => format!("Snapshot comparison; ETW unavailable ({})", e.code),
+        },
+    );
     let firewall_note = match privileges {
         Some(p) if p.is_elevated => "Planned for phase 8.",
         _ => {
@@ -206,7 +230,7 @@ pub(crate) fn module_statuses(
         m(ModuleId::Processes, "Process engine", processes, 2),
         m(ModuleId::Network, "Network engine", network, 3),
         m(ModuleId::Ports, "Port mapping", ports, 3),
-        m(ModuleId::Events, "Event engine", planned(5), 5),
+        m(ModuleId::Events, "Event engine", events, 5),
         m(ModuleId::Privacy, "Privacy engine", planned(6), 6),
         m(ModuleId::Security, "Security engine", planned(7), 7),
         m(
@@ -265,15 +289,12 @@ mod tests {
             None,
             ProcessHealth::Pending,
             NetworkHealth::Pending,
+            None,
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Active);
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Active);
-        for id in [
-            ModuleId::Events,
-            ModuleId::Privacy,
-            ModuleId::Firewall,
-            ModuleId::Security,
-        ] {
+        assert_eq!(state_of(&list, ModuleId::Events), ModuleState::Active);
+        for id in [ModuleId::Privacy, ModuleId::Firewall, ModuleId::Security] {
             assert_eq!(
                 state_of(&list, id),
                 ModuleState::Planned,
@@ -295,6 +316,7 @@ mod tests {
             None,
             ProcessHealth::Pending,
             NetworkHealth::Pending,
+            None,
         );
         assert_eq!(state_of(&list, ModuleId::System), ModuleState::Unavailable);
         let storage = list.iter().find(|m| m.id == ModuleId::Storage).unwrap();
@@ -312,6 +334,7 @@ mod tests {
             None,
             ProcessHealth::Pending,
             NetworkHealth::Pending,
+            None,
         );
         assert_eq!(state_of(&list, ModuleId::Storage), ModuleState::Degraded);
     }
@@ -330,6 +353,7 @@ mod tests {
             Some(&p),
             ProcessHealth::Pending,
             NetworkHealth::Pending,
+            None,
         );
         let fw = list.iter().find(|m| m.id == ModuleId::Firewall).unwrap();
         assert!(fw.detail.contains("elevation"));
@@ -357,6 +381,7 @@ mod tests {
             None,
             ProcessHealth::Running(&full),
             NetworkHealth::Pending,
+            None,
         );
         assert_eq!(state_of(&list, ModuleId::Processes), ModuleState::Active);
 
@@ -367,6 +392,7 @@ mod tests {
             None,
             ProcessHealth::Running(&limited),
             NetworkHealth::Pending,
+            None,
         );
         let p = list.iter().find(|m| m.id == ModuleId::Processes).unwrap();
         assert_eq!(p.state, ModuleState::Degraded);
@@ -379,6 +405,7 @@ mod tests {
             None,
             ProcessHealth::Failed(&err),
             NetworkHealth::Pending,
+            None,
         );
         assert_eq!(
             state_of(&list, ModuleId::Processes),

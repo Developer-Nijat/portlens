@@ -32,6 +32,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0002_connection_owner.sql"),
         destructive: false,
     },
+    Migration {
+        version: 3,
+        name: "activity",
+        sql: include_str!("../migrations/0003_activity.sql"),
+        destructive: false,
+    },
 ];
 
 pub fn latest_version() -> u32 {

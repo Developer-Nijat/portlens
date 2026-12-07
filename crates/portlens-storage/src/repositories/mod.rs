@@ -1,6 +1,7 @@
 //! Repositories: one module per aggregate. Later phases add security
 //! events, startup items and firewall rules.
 
+pub mod activity;
 pub mod connections;
 pub mod processes;
 pub mod settings;

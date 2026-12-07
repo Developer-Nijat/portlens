@@ -2,6 +2,7 @@
 //! `SAFETY` comment, and wrapped in safe types before leaving this module.
 
 pub(crate) mod error;
+pub(crate) mod etw;
 pub(crate) mod file_intel;
 pub(crate) mod handle;
 pub(crate) mod network;

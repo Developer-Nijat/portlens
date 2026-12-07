@@ -24,6 +24,9 @@
 - `get_process_executable` takes a process instance, not a path: the path comes from the
   process snapshot, so the UI cannot make PortLens read arbitrary files.
 - Signature checks run with `WTD_UI_NONE` and make no network requests.
+- `get_timeline` takes a typed query (unknown fields rejected, bounded limit and search);
+  values are bound as SQL parameters and LIKE wildcards are escaped.
+- The ETW probe enables no provider and reads no event; its session is stopped at once.
 - Verified on a running build (phase 1): `plugin:shell|execute`, `plugin:fs|read_text_file`
   and `plugin:window|close` are rejected; `update_settings` with an extra field or an
   out-of-range value is rejected with nothing written.

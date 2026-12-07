@@ -40,12 +40,13 @@ fn process_id(tx: &Transaction<'_>, r: &ConnectionRecord) -> StorageResult<Optio
         .optional()?)
 }
 
-fn insert(tx: &Transaction<'_>, r: &ConnectionRecord) -> StorageResult<()> {
+fn insert(tx: &Transaction<'_>, r: &ConnectionRecord, baseline: bool) -> StorageResult<()> {
     let pid = process_id(tx, r)?;
     tx.execute(
         "INSERT INTO connections (fingerprint, process_id, protocol, local_address, local_port,
-             remote_address, remote_port, state, direction, first_seen, last_seen, pid, process_name)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12)
+             remote_address, remote_port, state, direction, first_seen, last_seen, pid, process_name,
+             baseline)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13)
          ON CONFLICT(fingerprint) WHERE closed_at IS NULL DO NOTHING",
         params![
             r.fingerprint,
@@ -60,6 +61,7 @@ fn insert(tx: &Transaction<'_>, r: &ConnectionRecord) -> StorageResult<()> {
             r.first_seen_ms,
             r.pid,
             r.process_name,
+            baseline,
         ],
     )?;
     Ok(())
@@ -129,7 +131,7 @@ pub fn record_baseline(
             )?;
             report.continued += 1;
         } else {
-            insert(&tx, r)?;
+            insert(&tx, r, true)?;
             report.inserted += 1;
         }
     }
@@ -166,7 +168,7 @@ pub fn record_changes(
         }
     }
     for r in opened {
-        insert(&tx, r)?;
+        insert(&tx, r, false)?;
         if r.is_tcp_listener() {
             listening_event(&tx, r, "listening_opened", now_ms)?;
         }

@@ -9,6 +9,7 @@ import { PlannedView } from "../features/planned/PlannedView";
 import { PortsView } from "../features/ports/PortsView";
 import { ProcessesView } from "../features/processes/ProcessesView";
 import { SettingsView } from "../features/settings/SettingsView";
+import { TimelineView } from "../features/timeline/TimelineView";
 import { events } from "../lib/ipc";
 import { useIntelStore } from "../stores/intelStore";
 import { useNetworkStore } from "../stores/networkStore";
@@ -34,6 +35,8 @@ function ActiveView({ id }: { id: ViewId }) {
       return <ProcessesView />;
     case "settings":
       return <SettingsView />;
+    case "timeline":
+      return <TimelineView />;
     default:
       return <PlannedView view={view} />;
   }

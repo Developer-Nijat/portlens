@@ -1,9 +1,10 @@
 //! Non-Windows fallback: every query reports an explicit unsupported state.
 
 use portlens_core::error::{AppError, AppResult, ErrorCode};
+use portlens_core::events::EtwStatus;
 use portlens_core::network::RawNetworkTables;
 use portlens_core::ports::{
-    FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
+    EtwProbe, FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
 };
 use portlens_core::process::{ProcessDetails, RawProcess};
 use portlens_core::signature::{FileStamp, SignatureInfo};
@@ -71,6 +72,14 @@ impl FileIntelProvider for UnsupportedFileIntel {
         unsupported()
     }
     fn verify(&self, _path: &str) -> AppResult<SignatureInfo> {
+        unsupported()
+    }
+}
+
+pub struct UnsupportedEtw;
+
+impl EtwProbe for UnsupportedEtw {
+    fn probe(&self) -> AppResult<EtwStatus> {
         unsupported()
     }
 }

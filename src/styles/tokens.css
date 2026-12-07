@@ -42,6 +42,8 @@
   /* Charts */
   --pl-chart-cpu: #38bdf8;
   --pl-chart-mem: #a78bfa;
+  --pl-chart-port: #34d399;
+  --pl-chart-alert: #f87171;
   --pl-chart-grid: #1e2a44;
 
   /* Typography */

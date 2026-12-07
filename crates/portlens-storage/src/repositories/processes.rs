@@ -103,6 +103,7 @@ pub fn record_changes(
     let tx = conn.transaction()?;
     for p in started {
         upsert(&tx, p, now_ms)?;
+        attach_network_owner(&tx, p)?;
     }
     let mut inserted = 0;
     {
@@ -140,6 +141,34 @@ pub fn record_changes(
     }
     tx.commit()?;
     Ok(inserted)
+}
+
+/// A process can open a socket before the process snapshot that first lists it, so the
+/// network history stored it without an owner. Once the process is recorded, attach it to
+/// those rows (same PID, seen at or after the process' creation).
+fn attach_network_owner(tx: &rusqlite::Transaction<'_>, p: &RawProcess) -> StorageResult<()> {
+    let Some(created) = p.created_at_ms else {
+        return Ok(());
+    };
+    let id = "(SELECT id FROM processes WHERE pid = ?1 AND created_at = ?2)";
+    tx.execute(
+        &format!(
+            "UPDATE connections SET process_id = {id}, process_name = COALESCE(process_name, ?3)
+              WHERE pid = ?1 AND process_id IS NULL AND first_seen >= ?2"
+        ),
+        params![p.pid, created, p.name],
+    )?;
+    tx.execute(
+        &format!(
+            "UPDATE process_events SET process_id = {id}, process_created_at = ?2,
+                    details_json = json_set(details_json, '$.processName',
+                        COALESCE(json_extract(details_json, '$.processName'), ?3))
+              WHERE pid = ?1 AND process_id IS NULL AND occurred_at >= ?2
+                AND event_type IN ('listening_opened', 'listening_closed')"
+        ),
+        params![p.pid, created, p.name],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

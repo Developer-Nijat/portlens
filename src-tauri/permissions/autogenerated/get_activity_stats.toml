@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-activity-stats"
+description = "Enables the get_activity_stats command without any pre-configured scope."
+commands.allow = ["get_activity_stats"]
+
+[[permission]]
+identifier = "deny-get-activity-stats"
+description = "Denies the get_activity_stats command without any pre-configured scope."
+commands.deny = ["get_activity_stats"]

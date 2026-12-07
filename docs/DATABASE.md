@@ -66,6 +66,20 @@ canonical text; enumerations are enforced with `CHECK`.
   when `process_id` is NULL (creation time hidden from a standard user).
 - TCP listeners opening/closing are also written to `process_events`.
 
+### Activity (phase 5, migration 0003)
+
+- `connections.baseline` is 1 for rows inserted by the start-up baseline (already open when
+  PortLens started) and 0 for rows opened while running. Only the latter are "connection
+  opened" timeline events. Rows written before migration 0003 have 0.
+- Indexes `idx_connections_closed_at` and `idx_process_events_type_time` serve the timeline
+  and retention queries.
+- When a new process is recorded, connections and listener events stored with its PID but
+  no owner (the socket appeared before the process snapshot listed the process) are linked
+  to it.
+- The timeline is read from `process_events`, `connections` (TCP only; UDP is
+  connectionless) and `security_events`, each with the same filters and limit, merged
+  newest first. No separate event copy is stored.
+
 ### Signature cache (phase 4)
 
 - One row per `(file_path, file_hash)`; only the newest row per path is loaded at start-up
@@ -78,5 +92,12 @@ processes never cascades into deleting security history.
 
 ## Retention
 
-`retentionDays` (1 to 365, default 30) is stored now; batched cleanup arrives with the event
-engine (phase 5). Closed connections are kept until retention removes them.
+`retentionDays` (1 to 365, default 30). The maintenance worker deletes, at start-up and then
+every hour, in batches of 2000 rows per table (short write locks, 50 ms pause between
+batches):
+
+- `process_events` older than the cutoff,
+- closed `connections` with `closed_at` before the cutoff (open ones are kept),
+- `security_events` before the cutoff that are `resolved` or `dismissed` (open alerts stay
+  until the user decides),
+- exited `processes` last seen before the cutoff (references become NULL).

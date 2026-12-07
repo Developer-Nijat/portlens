@@ -20,6 +20,18 @@ de-duplication, settings validation, privilege descriptions, process access filt
 description and child matching by instance, and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 5 manual verification (performed)
+
+1. Integration test `tests/windows_etw.rs`: the three providers are registered; as a
+   standard user the session probe returns `denied`.
+2. Storage tests: timeline merges sources newest first and excludes baseline connections;
+   kind, time, search (LIKE wildcards escaped) and limit filters; hourly buckets; retention
+   deletes only old history and keeps open connections; owner backfill.
+3. Running app: migration 0003 applied (schema v3); Event engine module shows "Snapshot
+   comparison; ETW real-time sessions need administrator rights (PL-ETW-001)"; the
+   timeline lists real process starts/exits and connections with detection times marked;
+   the dashboard 24 h chart shows hourly counts from the database.
+
 ## Phase 4 manual verification (performed)
 
 1. Integration tests: SHA-256 known vector; catalog-signed `notepad.exe` is valid with a

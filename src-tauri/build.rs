@@ -13,6 +13,9 @@ const COMMANDS: &[&str] = &[
     "get_port_history",
     "get_executable_infos",
     "get_process_executable",
+    "get_timeline",
+    "get_activity_stats",
+    "get_event_sources",
 ];
 
 fn main() {

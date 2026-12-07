@@ -38,7 +38,7 @@ Dependency rules:
 - **Commands** are `async` and move blocking Win32/SQLite work to the blocking thread pool
   (`commands::blocking`), so the UI thread never waits on a system call.
 - **Scheduler** (`src-tauri/src/scheduler.rs`): one thread per monitoring task (metrics,
-  processes, network, intel), each with its own interval from settings, so a slow task cannot delay another.
+  processes, network, intel, maintenance), each with its own interval from settings, so a slow task cannot delay another.
   Each pushes an update event and reports errors once per failure streak. Interval changes wake
   the workers through their control channels; shutdown joins them.
 - **Network pipeline**: `NetworkEngine::refresh` reads the TCP/UDP tables, names owners from
@@ -48,6 +48,10 @@ Dependency rules:
   previous one (the first is a silent baseline), then the worker persists the baseline or the
   changes and emits a summary. The UI fetches the full list only while the Processes view is
   open.
+- **Event pipeline**: lifecycle and connection changes are already persisted by the process
+  and network workers; the timeline and statistics are queries over that history
+  (`repositories::activity`). The maintenance worker probes ETW once and applies retention
+  at start-up and hourly.
 - **Engines are the single source of truth**: UI requests read the engine's latest sample
   instead of sampling again, keeping CPU deltas on a regular interval (PRD FR-01).
 - **Failure isolation**: if the database cannot be opened, `AppState.db` holds the error,
@@ -79,4 +83,5 @@ Rule: a value that is not available renders as `-` with a reason, never as `0`.
 
 Version-dependent Windows APIs are selected at runtime with fallbacks (for example
 `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)` falling back to `SYSTEM_INFO`). Cargo feature
-flags will gate optional subsystems as they arrive (planned: `etw` in phase 5).
+flags will gate optional subsystems as they arrive. The ETW probe is always built (it only
+checks permissions); consuming ETW events, if added, will sit behind an `etw` feature.

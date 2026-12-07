@@ -4,6 +4,7 @@
 //! - returns `Result<Dto, AppError>` with a stable error code,
 //! - is listed in `build.rs` and granted in `capabilities/default.json`.
 
+pub mod activity;
 pub mod app;
 pub mod intel;
 pub mod network;

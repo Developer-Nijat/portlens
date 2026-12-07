@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use portlens_core::ports::{
-    FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
+    EtwProbe, FileIntelProvider, NetworkProvider, ProcessProvider, SystemInfoProvider,
 };
 
 #[cfg(windows)]
@@ -61,5 +61,17 @@ pub fn file_intel_provider() -> Arc<dyn FileIntelProvider> {
     #[cfg(not(windows))]
     {
         Arc::new(unsupported::UnsupportedFileIntel)
+    }
+}
+
+/// Returns the ETW availability probe for the current platform.
+pub fn etw_probe() -> Arc<dyn EtwProbe> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::etw::WindowsEtw::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(unsupported::UnsupportedEtw)
     }
 }

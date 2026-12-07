@@ -16,6 +16,9 @@
     "allow-get-network-snapshot",
     "allow-get-port-history",
     "allow-get-executable-infos",
-    "allow-get-process-executable"
+    "allow-get-process-executable",
+    "allow-get-timeline",
+    "allow-get-activity-stats",
+    "allow-get-event-sources"
   ]
 }

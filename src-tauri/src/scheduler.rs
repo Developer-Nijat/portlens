@@ -189,8 +189,36 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
         )
     };
 
+    // ETW probe once, then history retention at start-up and every hour.
+    let maintenance = {
+        let state = state.clone();
+        let mut probed = false;
+        spawn_periodic(
+            "maintenance",
+            || Duration::from_secs(MAINTENANCE_INTERVAL_SECS),
+            move || {
+                if !probed {
+                    probed = true;
+                    let r = portlens_platform::etw_probe().probe();
+                    match &r {
+                        Ok(s) => tracing::info!(
+                            target: "events",
+                            session = ?s.session_access,
+                            "ETW probe finished; snapshot comparison remains the event source"
+                        ),
+                        Err(e) => {
+                            tracing::warn!(target: "events", code = %e.code, "ETW probe failed")
+                        }
+                    }
+                    *state.etw.write() = Some(r);
+                }
+                run_retention(&state, now_unix_ms());
+            },
+        )
+    };
+
     SchedulerHandle {
-        workers: vec![metrics, processes, network, intel],
+        workers: vec![metrics, processes, network, intel, maintenance],
     }
 }
 
@@ -214,6 +242,38 @@ fn persist_processes(state: &AppState, r: &portlens_engines::process::ProcessRef
     if let Err(e) = result {
         tracing::warn!(target: "processes", error = %e, "process history not saved");
     }
+}
+
+const MAINTENANCE_INTERVAL_SECS: u64 = 3600;
+const DAY_MS: i64 = 86_400_000;
+
+/// Deletes history older than the configured retention, in small batches so the
+/// monitoring workers are never blocked for long.
+fn run_retention(state: &AppState, now: i64) {
+    let Ok(db) = &state.db else { return };
+    let days = state.settings.read().retention_days;
+    let cutoff = now - i64::from(days) * DAY_MS;
+    let mut report = portlens_core::events::RetentionReport::default();
+    loop {
+        match db.with_conn(|c| repositories::activity::retention_step(c, cutoff, &mut report)) {
+            Ok(true) => std::thread::sleep(Duration::from_millis(50)),
+            Ok(false) => break,
+            Err(e) => {
+                tracing::warn!(target: "storage", error = %e, "retention run failed");
+                return;
+            }
+        }
+    }
+    tracing::info!(
+        target: "storage",
+        days,
+        process_events = report.process_events,
+        connections = report.connections,
+        processes = report.processes,
+        security_events = report.security_events,
+        "retention applied"
+    );
+    *state.last_retention.write() = Some((now, report));
 }
 
 const INTEL_INTERVAL_SECS: u64 = 4;

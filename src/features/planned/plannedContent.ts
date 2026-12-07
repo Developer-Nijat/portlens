@@ -8,18 +8,6 @@ export interface PlannedContent {
 
 /** Honest description of modules that are not built yet: what they will do and their known limits. */
 export const PLANNED_CONTENT: Partial<Record<ViewId, PlannedContent>> = {
-  timeline: {
-    willShow: [
-      "Process starts and exits, new and closed connections, listening port changes",
-      "Startup configuration changes and firewall changes made through PortLens",
-      "Filtering by time, process, event type and severity",
-    ],
-    sources: ["Snapshot comparison (primary)", "ETW providers where available (incremental)"],
-    limits: [
-      "Some ETW kernel providers require administrator rights; snapshot monitoring keeps working without them.",
-      "Events shorter than the refresh interval can be missed by snapshot monitoring.",
-    ],
-  },
   security: {
     willShow: [
       "Alerts from deterministic rules (SEC-001 to SEC-006) with evidence",

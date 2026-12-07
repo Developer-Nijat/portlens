@@ -7,6 +7,7 @@ import { formatBytes, formatDuration, formatPercent } from "../../lib/format";
 import { useNetworkStore } from "../../stores/networkStore";
 import { useProcessStore } from "../../stores/processStore";
 import { useSystemStore } from "../../stores/systemStore";
+import { ActivityChart } from "./ActivityChart";
 import { ModuleStatusTable } from "./ModuleStatusTable";
 import { ResourceChart } from "./ResourceChart";
 import { SystemOverviewCard } from "./SystemOverviewCard";
@@ -123,6 +124,8 @@ export function DashboardView() {
         </Card>
         <SystemOverviewCard />
       </div>
+
+      <ActivityChart />
 
       <div className="grid grid--2">
         <Card title="Engine status" subtitle="What this build monitors today" flush>

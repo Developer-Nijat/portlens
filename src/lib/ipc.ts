@@ -5,10 +5,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+import type { ActivityBucket } from "../types/generated/ActivityBucket";
 import type { AppError } from "../types/generated/AppError";
 import type { AppSettings } from "../types/generated/AppSettings";
 import type { AppStatus } from "../types/generated/AppStatus";
 import type { ErrorCode } from "../types/generated/ErrorCode";
+import type { EventSources } from "../types/generated/EventSources";
 import type { ExecutableInfo } from "../types/generated/ExecutableInfo";
 import type { NetworkSnapshot } from "../types/generated/NetworkSnapshot";
 import type { NetworkSummary } from "../types/generated/NetworkSummary";
@@ -19,6 +21,8 @@ import type { ProcessSnapshot } from "../types/generated/ProcessSnapshot";
 import type { ProcessSummary } from "../types/generated/ProcessSummary";
 import type { SystemInfo } from "../types/generated/SystemInfo";
 import type { SystemMetrics } from "../types/generated/SystemMetrics";
+import type { TimelineEntry } from "../types/generated/TimelineEntry";
+import type { TimelineQuery } from "../types/generated/TimelineQuery";
 
 export const EVENTS = {
   systemMetrics: "portlens://system-metrics",
@@ -102,6 +106,12 @@ export const commands = {
     call<ExecutableInfo>("get_process_executable", { pid, createdAtMs }),
   getPortHistory: (protocol: Protocol, port: number) =>
     call<PortHistoryEntry[]>("get_port_history", { protocol, port }),
+  /** One page of stored activity, newest first. */
+  getTimeline: (query: TimelineQuery) => call<TimelineEntry[]>("get_timeline", { query }),
+  /** Hourly event counts for the last `hours` hours, oldest first. */
+  getActivityStats: (hours: number) => call<ActivityBucket[]>("get_activity_stats", { hours }),
+  /** Event source in use, ETW probe result and retention state. */
+  getEventSources: () => call<EventSources>("get_event_sources"),
 };
 
 async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
