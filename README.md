@@ -21,6 +21,10 @@ explainable security alerts in one local, private view.
 
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="PortLens Dashboard" width="900" />
+</p>
+
 ---
 
 ## Why PortLens
@@ -65,6 +69,25 @@ of any table, in-app notifications and a notification-area icon.
 | SEC-006 | A program listens on a port it has not used before                            |
 
 An alert is advice, not a verdict: every one shows the evidence that raised it.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/network.png" alt="Network Monitor" /><p align="center"><b>Network Monitor</b></p></td>
+    <td width="50%"><img src="docs/screenshots/ports.png" alt="Port Manager" /><p align="center"><b>Port Manager</b></p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/processes.png" alt="Processes" /><p align="center"><b>Processes</b></p></td>
+    <td width="50%"><img src="docs/screenshots/security.png" alt="Security Center" /><p align="center"><b>Security Center</b></p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/timeline.png" alt="Activity Timeline" /><p align="center"><b>Activity Timeline</b></p></td>
+    <td width="50%"><img src="docs/screenshots/firewall.png" alt="Firewall Manager" /><p align="center"><b>Firewall Manager</b></p></td>
+  </tr>
+</table>
+
+<sub>Real captures from Windows 11. IP addresses and the computer name are masked.</sub>
 
 ## Principles
 
