@@ -67,7 +67,8 @@ filter, details with identity and children, exited selection, pause).
    optional dependency of `serde_with` in `Cargo.lock` and is not compiled
    (`cargo tree -i chrono --target all` prints nothing).
 6. Not performed: Windows 10 run (no machine), MSI install, upgrade and uninstall, code
-   signing (no certificate). CI on GitHub: first runs started after the push.
+   signing (no certificate). CI on GitHub passes (the first run failed only because a test expected a
+   Windows 11 product name on Windows Server 2025; fixed).
 
 ## Phase 9 manual verification (performed)
 
@@ -214,5 +215,4 @@ which only sees the PortLens page.
 - Phase 2 (later): elevated run comparison of access-denied counts.
 - Phase 8: approve the administrator prompt to create, disable, enable and remove a rule
   end to end on a test port, and confirm the read-back.
-- Phase 10: Windows 10 VM run; MSI install, upgrade and uninstall with the real installers;
-  first completed CI run on GitHub.
+- Phase 10: Windows 10 VM run; MSI install, upgrade and uninstall with the real installers.
