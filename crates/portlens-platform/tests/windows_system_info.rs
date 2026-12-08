@@ -16,7 +16,9 @@ fn os_info_is_real_windows_10_or_11() {
     assert!(os.is_supported);
     assert!(os.product_name.starts_with("Windows"));
     assert_eq!(os.is_windows11, os.build_number >= 22_000);
-    if os.is_windows11 {
+    // Windows Server 2022/2025 (CI runners) share client build numbers but keep their own
+    // product name, so only client installations must read "Windows 11".
+    if os.is_windows11 && os.installation_type.as_deref() == Some("Client") {
         assert!(
             os.product_name.starts_with("Windows 11"),
             "{}",
