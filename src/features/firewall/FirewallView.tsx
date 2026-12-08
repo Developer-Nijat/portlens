@@ -365,6 +365,7 @@ export function FirewallView() {
           >
             <DataTable
               ariaLabel="Firewall rules"
+              exportKind="firewallRules"
               columns={COLUMNS}
               rows={rows}
               rowKey={(r) =>

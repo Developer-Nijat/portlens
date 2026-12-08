@@ -21,6 +21,31 @@ description and child matching by instance, security model (score arithmetic, or
 trust scope), and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 9 manual verification (performed)
+
+1. Unit tests: CSV cells (quoting, formula neutralization, length cap), whole file (BOM,
+   header, CRLF), request validation, UTC file names; storage counts for every listed
+   table; firewall changes in the timeline; camera/microphone sessions older than the cutoff
+   are not stored; command palette items and ranking; alert notification baseline;
+   exported columns of a table.
+2. Running app (WebView2 debug port): Ctrl+K opened the palette, "svchost" listed running
+   svchost.exe instances, a nonsense query showed "No matches", "firewall man" + Enter
+   opened Firewall Manager.
+3. "Export CSV" in Processes wrote 317 rows to
+   `Downloads\PortLens-processes-<UTC time>.csv` (UTF-8 BOM, quoted
+   `"Signed Anthropic, PBC"`, ISO times); the test file was deleted afterwards.
+4. Settings, "History retention": rows per table and the last run were shown; "Apply now"
+   reported the deleted rows. This exposed old Windows camera/microphone sessions being
+   re-stored after every start (fixed, see roadmap). After the fix a restart kept the
+   device row count unchanged.
+5. A Python listener opened on 127.0.0.1 after start-up raised SEC-002 and an in-app
+   notification appeared about 6 s later ("python3.12.exe started listening on port
+   8773"). This exposed two bugs, both fixed: notifications never started when the first
+   load had no open alerts, and connections seen before their process was listed reached
+   the rules without an owner. The test alerts were dismissed afterwards.
+6. The Timeline type filter lists "Firewall change". The notification-area icon was
+   created without a logged error; it was not inspected visually (no desktop capture).
+
 ## Phase 8 manual verification (performed)
 
 1. Integration tests `tests/windows_firewall.rs` (standard user): three profiles with one

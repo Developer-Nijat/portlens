@@ -8,6 +8,7 @@ import { KpiCard } from "../../components/shared/KpiCard";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
 import { formatCompactTime, formatTimestamp } from "../../lib/format";
 import { useSecurityStore } from "../../stores/securityStore";
+import { isoTime } from "../../lib/exportTable";
 import type { AlertStatus } from "../../types/generated/AlertStatus";
 import type { RuleId } from "../../types/generated/RuleId";
 import type { SecurityAlert } from "../../types/generated/SecurityAlert";
@@ -78,6 +79,7 @@ const COLUMNS: readonly Column<SecurityAlert>[] = [
     id: "last",
     header: "Last seen",
     sortValue: (a) => a.lastSeenMs,
+    exportValue: (a) => isoTime(a.lastSeenMs),
     render: (a) => (
       <span title={formatTimestamp(a.lastSeenMs)}>{formatCompactTime(a.lastSeenMs)}</span>
     ),
@@ -385,6 +387,7 @@ export function SecurityView() {
           ) : (
             <DataTable
               ariaLabel="Security alerts"
+              exportKind="alerts"
               columns={COLUMNS}
               rows={rows}
               rowKey={(a) => String(a.id)}

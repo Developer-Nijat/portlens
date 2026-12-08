@@ -13,7 +13,7 @@ use portlens_engines::intel::IntelEngine;
 use portlens_engines::network::NetworkEngine;
 use portlens_engines::privacy::PrivacyEngine;
 use portlens_engines::process::ProcessEngine;
-use portlens_engines::security::{ListenProfile, SecurityEngine};
+use portlens_engines::security::{ConnObservation, ListenProfile, SecurityEngine};
 use portlens_engines::system::SystemEngine;
 use portlens_storage::{Database, repositories};
 use tracing_appender::non_blocking::WorkerGuard;
@@ -36,6 +36,9 @@ pub struct AppState {
     pub intel: Arc<IntelEngine>,
     pub privacy: Arc<PrivacyEngine>,
     pub security: Arc<SecurityEngine>,
+    /// New connections whose process the process worker has not listed yet; resolved on
+    /// the next security ticks (see `scheduler::resolve_deferred`).
+    pub deferred_observations: Mutex<Vec<ConnObservation>>,
     pub firewall: Arc<FirewallEngine>,
     pub settings: RwLock<AppSettings>,
     /// ETW probe result (filled by the maintenance worker; `Err` keeps the reason).
@@ -141,6 +144,7 @@ impl AppState {
             settings: RwLock::new(settings),
             etw: RwLock::new(None),
             last_retention: RwLock::new(None),
+            deferred_observations: Mutex::new(Vec::new()),
             scheduler: Mutex::new(None),
             _log_guard: log_guard,
         }

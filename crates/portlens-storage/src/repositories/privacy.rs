@@ -134,9 +134,13 @@ pub fn load_present(conn: &Connection) -> StorageResult<Vec<StartupItem>> {
 
 /// Records the sessions Windows currently reports. A session is identified by device, app
 /// and start time; its stop time is filled in when Windows records it.
+/// Stores new camera/microphone sessions. Sessions that started before `since_ms` (the
+/// retention cutoff) are skipped: Windows keeps old sessions for a long time, and storing
+/// them only for retention to delete them again would churn the database on every start.
 pub fn record_device_usage(
     conn: &mut Connection,
     devices: &[DeviceStatus],
+    since_ms: i64,
 ) -> StorageResult<usize> {
     let tx = conn.transaction()?;
     let mut new_sessions = 0;
@@ -154,7 +158,7 @@ pub fn record_device_usage(
         )?;
         for d in devices {
             for a in &d.apps {
-                let Some(start) = a.last_start_ms else {
+                let Some(start) = a.last_start_ms.filter(|s| *s >= since_ms) else {
                     continue;
                 };
                 // A stop older than the start belongs to the previous session.
@@ -284,16 +288,16 @@ mod tests {
             detail: None,
         };
         assert_eq!(
-            db.with_conn(|c| record_device_usage(c, &[status(None)]))
+            db.with_conn(|c| record_device_usage(c, &[status(None)], 0))
                 .unwrap(),
             1
         );
         assert_eq!(
-            db.with_conn(|c| record_device_usage(c, &[status(None)]))
+            db.with_conn(|c| record_device_usage(c, &[status(None)], 0))
                 .unwrap(),
             0
         );
-        db.with_conn(|c| record_device_usage(c, &[status(Some(160))]))
+        db.with_conn(|c| record_device_usage(c, &[status(Some(160))], 0))
             .unwrap();
         let stopped: Option<i64> = db
             .with_conn(
@@ -303,7 +307,7 @@ mod tests {
         assert_eq!(stopped, Some(160));
         // A stop older than the start is not this session's stop.
         let db2 = Database::open_in_memory().unwrap();
-        db2.with_conn(|c| record_device_usage(c, &[status(Some(50))]))
+        db2.with_conn(|c| record_device_usage(c, &[status(Some(50))], 0))
             .unwrap();
         let s2: Option<i64> = db2
             .with_conn(
@@ -311,5 +315,12 @@ mod tests {
             )
             .unwrap();
         assert_eq!(s2, None);
+        // Sessions older than the retention cutoff are not stored at all.
+        let db3 = Database::open_in_memory().unwrap();
+        assert_eq!(
+            db3.with_conn(|c| record_device_usage(c, &[status(None)], 101))
+                .unwrap(),
+            0
+        );
     }
 }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use portlens_core::error::AppError;
 use portlens_core::events::{
-    ACTIVITY_MAX_HOURS, ActivityBucket, EventSources, TimelineEntry, TimelineQuery,
+    ACTIVITY_MAX_HOURS, ActivityBucket, EventSources, StorageInfo, TimelineEntry, TimelineQuery,
 };
 use portlens_core::time::now_unix_ms;
 use portlens_storage::repositories;
@@ -41,6 +41,40 @@ pub async fn get_activity_stats(
     blocking(move || {
         db.with_conn(|c| repositories::activity::hourly_activity(c, now_unix_ms(), hours))
             .map_err(AppError::from)
+    })
+    .await
+}
+
+fn storage_info(state: &AppState) -> Result<StorageInfo, AppError> {
+    let db = state.database()?;
+    let tables = db
+        .with_conn(|c| repositories::maintenance::table_counts(c))
+        .map_err(AppError::from)?;
+    let last = state.last_retention.read().clone();
+    Ok(StorageInfo {
+        tables,
+        retention_days: state.settings.read().retention_days,
+        last_retention_at_ms: last.as_ref().map(|(t, _)| *t),
+        last_retention: last.map(|(_, r)| r),
+    })
+}
+
+/// Row counts per table and the last retention run.
+#[tauri::command]
+pub async fn get_storage_info(state: State<'_, Arc<AppState>>) -> Result<StorageInfo, AppError> {
+    let state = state.inner().clone();
+    blocking(move || storage_info(&state)).await
+}
+
+/// Applies the retention setting now instead of waiting for the hourly run. Deletes only
+/// history older than the configured number of days.
+#[tauri::command]
+pub async fn run_retention_now(state: State<'_, Arc<AppState>>) -> Result<StorageInfo, AppError> {
+    let state = state.inner().clone();
+    blocking(move || {
+        state.database()?;
+        crate::scheduler::run_retention(&state, now_unix_ms());
+        storage_info(&state)
     })
     .await
 }

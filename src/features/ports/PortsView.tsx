@@ -239,6 +239,7 @@ export function PortsView() {
         >
           <DataTable
             ariaLabel="Ports"
+            exportKind="ports"
             columns={columns}
             rows={rows}
             rowKey={(c) => c.uid}

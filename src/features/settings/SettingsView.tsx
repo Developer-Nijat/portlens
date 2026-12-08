@@ -1,5 +1,5 @@
-import { CircleCheck, RotateCcw, Save } from "lucide-react";
-import { useMemo, useState } from "react";
+import { CircleCheck, Eraser, RotateCcw, Save } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Card } from "../../components/shared/Card";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
@@ -11,6 +11,7 @@ import {
   validateSettings,
   type NumericSettingKey,
 } from "../../stores/settingsStore";
+import { useStorageStore } from "../../stores/storageStore";
 import { useSystemStore } from "../../stores/systemStore";
 import type { AppSettings } from "../../types/generated/AppSettings";
 
@@ -49,6 +50,98 @@ function NumberField({ id, label, help, unit, draft, error, onChange }: NumberFi
         onChange={(e) => onChange(id, e.target.valueAsNumber)}
       />
     </div>
+  );
+}
+
+const TABLE_LABELS: Record<string, string> = {
+  processes: "Process instances",
+  process_events: "Process and port events",
+  connections: "Connections",
+  security_events: "Security alerts",
+  startup_events: "Startup item changes",
+  startup_items: "Startup items",
+  device_usage: "Camera/microphone sessions",
+  signature_cache: "Hash and signature cache",
+  alert_suppressions: "Trusted items",
+  firewall_rules: "PortLens firewall rules",
+  firewall_actions: "Firewall change log",
+  app_settings: "Settings",
+};
+
+function RetentionCard() {
+  const info = useStorageStore((s) => s.info);
+  const error = useStorageStore((s) => s.error);
+  const cleaning = useStorageStore((s) => s.cleaning);
+
+  useEffect(() => {
+    void useStorageStore.getState().load();
+  }, []);
+
+  const r = info?.lastRetention;
+  return (
+    <Card
+      title="History retention"
+      subtitle={
+        info
+          ? `Rows older than ${info.retentionDays} days are deleted at start-up and every hour`
+          : "Rows stored per table"
+      }
+      actions={
+        <button
+          type="button"
+          className="btn btn--sm"
+          disabled={cleaning || !info}
+          onClick={() => void useStorageStore.getState().cleanupNow()}
+        >
+          <Eraser size={13} aria-hidden /> {cleaning ? "Cleaning up" : "Apply now"}
+        </button>
+      }
+    >
+      {error && <ErrorPanel error={error} />}
+      {info && (
+        <>
+          <table className="table" aria-label="Stored rows per table">
+            <thead>
+              <tr>
+                <th>
+                  <span className="th-static">Data</span>
+                </th>
+                <th className="align-right">
+                  <span className="th-static">Rows</span>
+                </th>
+                <th>
+                  <span className="th-static">Retention</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {info.tables.map((t) => (
+                <tr key={t.table}>
+                  <td title={t.table}>{TABLE_LABELS[t.table] ?? t.table}</td>
+                  <td className="align-right tabular">{t.rows.toLocaleString()}</td>
+                  <td className="muted">{t.prunedByRetention ? "Pruned" : "Kept"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="field__help" style={{ marginTop: 12 }}>
+            {info.lastRetentionAtMs != null && r
+              ? `Last run ${formatTimestamp(info.lastRetentionAtMs)}: ${
+                  r.processEvents +
+                  r.connections +
+                  r.processes +
+                  r.securityEvents +
+                  r.startupEvents +
+                  r.deviceSessions +
+                  r.startupItems
+                } rows deleted.`
+              : "Retention has not run yet in this session."}{" "}
+            Process instances still referenced by newer events are kept. Change the number of days
+            above and save to keep more or less history.
+          </p>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -132,7 +225,7 @@ export function SettingsView() {
         <NumberField
           id="networkRefreshSecs"
           label="Network refresh interval"
-          help="TCP/UDP table refresh, used from phase 3"
+          help="TCP/UDP table refresh and connection history"
           unit="s"
           draft={draft}
           error={errors.networkRefreshSecs}
@@ -141,7 +234,7 @@ export function SettingsView() {
         <NumberField
           id="processRefreshSecs"
           label="Process refresh interval"
-          help="Process list refresh, used from phase 2"
+          help="Process list refresh and start/exit detection"
           unit="s"
           draft={draft}
           error={errors.processRefreshSecs}
@@ -162,7 +255,8 @@ export function SettingsView() {
               Record process command lines
             </label>
             <div className="field__help">
-              Off by default: command lines can contain passwords, tokens and file paths.
+              Off by default: command lines can contain passwords, tokens and file paths. This
+              version never reads command lines, so the switch has no effect yet.
             </div>
           </div>
           <input
@@ -180,7 +274,8 @@ export function SettingsView() {
               Notifications
             </label>
             <div className="field__help">
-              Desktop notifications for new alerts, used from phase 9.
+              In-app notifications for new security alerts, and a taskbar flash when PortLens is in
+              the background.
             </div>
           </div>
           <input
@@ -224,6 +319,7 @@ export function SettingsView() {
             </dl>
           )}
         </Card>
+        <RetentionCard />
         <Card title="Privacy and permissions">
           <dl className="kv">
             <dt>Running as</dt>

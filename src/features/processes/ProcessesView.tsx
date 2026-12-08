@@ -14,6 +14,7 @@ import {
 } from "../../lib/format";
 import { lookupIntel, useIntelStore } from "../../stores/intelStore";
 import { useProcessStore } from "../../stores/processStore";
+import { isoTime } from "../../lib/exportTable";
 import type { ExecutableInfo } from "../../types/generated/ExecutableInfo";
 import { useUiStore } from "../../stores/uiStore";
 import type { ProcessInfo } from "../../types/generated/ProcessInfo";
@@ -88,6 +89,7 @@ const COLUMNS: readonly Column<ProcessInfo>[] = [
     id: "started",
     header: "Started",
     sortValue: (p) => p.createdAtMs,
+    exportValue: (p) => isoTime(p.createdAtMs),
     render: (p) => (
       <span title={formatTimestamp(p.createdAtMs)}>{formatCompactTime(p.createdAtMs)}</span>
     ),
@@ -186,6 +188,7 @@ export function ProcessesView() {
         >
           <DataTable
             ariaLabel="Processes"
+            exportKind="processes"
             columns={columns}
             rows={rows}
             rowKey={(p) => p.uid}

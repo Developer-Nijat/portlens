@@ -6,6 +6,7 @@
 
 pub mod activity;
 pub mod app;
+pub mod export;
 pub mod firewall;
 pub mod intel;
 pub mod network;

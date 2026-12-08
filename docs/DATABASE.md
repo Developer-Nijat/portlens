@@ -136,3 +136,11 @@ batches):
 - exited `processes` last seen before the cutoff (references become NULL),
 - `startup_events` before the cutoff, finished `device_usage` sessions, and removed
   `startup_items` whose `removed_at` is before the cutoff (present items are kept).
+
+Camera/microphone sessions that Windows reports with a start before the cutoff are not
+stored in the first place. Signature cache, trusted items, PortLens firewall rules, the
+firewall change log and settings are kept. Settings shows the rows per table, the last run
+and an "Apply now" button (`run_retention_now`).
+
+The activity timeline reads `firewall_actions` as a sixth source (`firewallChange` events,
+severity informational when verified, low when declined, medium otherwise).

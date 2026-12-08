@@ -11,6 +11,7 @@
 
 pub mod error;
 pub mod events;
+pub mod export;
 pub mod firewall;
 pub mod network;
 pub mod ports;

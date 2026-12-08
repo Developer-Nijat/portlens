@@ -1,4 +1,4 @@
-import { Cpu, MemoryStick } from "lucide-react";
+import { Cpu, MemoryStick, Search } from "lucide-react";
 
 import { getView } from "../../app/navigation";
 import { formatPercent } from "../../lib/format";
@@ -21,6 +21,14 @@ export function TopBar() {
         <div className="topbar__subtitle">{view.subtitle}</div>
       </div>
       <div className="topbar__spacer" />
+      <button
+        type="button"
+        className="btn btn--sm btn--ghost"
+        title="Command palette (Ctrl+K)"
+        onClick={() => useUiStore.getState().setPaletteOpen(true)}
+      >
+        <Search size={13} aria-hidden /> Search <kbd className="kbd">Ctrl K</kbd>
+      </button>
       <div className="topbar__metrics tabular" aria-label="Live resource usage">
         <span title="System CPU utilisation">
           <Cpu size={13} aria-hidden /> CPU {formatPercent(latest?.cpuPercent)}

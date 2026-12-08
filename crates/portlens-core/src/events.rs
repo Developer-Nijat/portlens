@@ -71,10 +71,12 @@ pub enum TimelineKind {
     StartupModified,
     /// A camera or microphone session recorded by Windows.
     DeviceUsed,
+    /// A firewall change PortLens requested (created, enabled, disabled, removed), with outcome.
+    FirewallChange,
 }
 
 impl TimelineKind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::ProcessStarted,
         Self::ProcessExited,
         Self::ListeningOpened,
@@ -86,6 +88,7 @@ impl TimelineKind {
         Self::StartupRemoved,
         Self::StartupModified,
         Self::DeviceUsed,
+        Self::FirewallChange,
     ];
 }
 
@@ -185,6 +188,30 @@ pub struct RetentionReport {
     pub startup_events: u32,
     pub device_sessions: u32,
     pub startup_items: u32,
+}
+
+/// Rows stored in one table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct TableCount {
+    pub table: String,
+    #[ts(type = "number")]
+    pub rows: u64,
+    /// True when history retention deletes old rows of this table.
+    pub pruned_by_retention: bool,
+}
+
+/// Storage statistics and retention state for the Settings storage panel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageInfo {
+    pub tables: Vec<TableCount>,
+    pub retention_days: u32,
+    pub last_retention: Option<RetentionReport>,
+    #[ts(type = "number | null")]
+    pub last_retention_at_ms: Option<i64>,
 }
 
 /// Where events come from right now, for the Timeline "Sources" panel.

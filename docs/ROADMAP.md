@@ -122,10 +122,23 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
       log keeps declined and failed attempts (migration 0006)
 - [x] Firewall Manager view; block actions in Processes, Port Manager and Network Monitor
 
-## Phase 9: Full integration
+## Phase 9: Full integration (done)
 
-- [ ] Search/filters everywhere, CSV export, notifications, system tray, command palette
-- [ ] Configurable intervals wired to all engines; retention management UI
+- [x] Command palette (Ctrl+K or Ctrl+P, or "Search" in the top bar): views, actions, running
+      processes and listening ports; every table keeps its own filter
+- [x] CSV export of every table (visible rows, filtered and sorted) and of the loaded
+      timeline, written to the Downloads folder with a backend-chosen name
+- [x] In-app notifications for new security alerts (setting "Notifications") plus a taskbar
+      flash when PortLens is in the background; export and cleanup results as notifications
+- [x] Notification-area icon (Cargo feature `tray`, on by default): show, Security Center,
+      quit
+- [x] Firewall changes (including declined and failed ones) in the activity timeline
+- [x] Intervals from Settings apply to the metrics, process and network workers at once;
+      retention panel in Settings with rows per table, last run and "Apply now"
+- [x] Fixes found while verifying: connections of a process that the process worker has not
+      listed yet are held up to 30 s so the security rules see their owner; Windows
+      camera/microphone sessions older than the retention window are no longer stored only to
+      be deleted again
 
 ## Phase 10: Release
 

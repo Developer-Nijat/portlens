@@ -33,7 +33,7 @@ export interface ViewDefinition {
 }
 
 /** The implementation phase this build delivers (see docs/ROADMAP.md). */
-export const CURRENT_PHASE = 8;
+export const CURRENT_PHASE = 9;
 
 export const VIEWS: readonly ViewDefinition[] = [
   {

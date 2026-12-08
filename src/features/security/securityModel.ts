@@ -131,3 +131,21 @@ export function trustScope(rule: RuleId): string {
       return "this program";
   }
 }
+
+/**
+ * Alerts newer than the last one seen, for notifications. The first call (`lastSeenId`
+ * null) only records a baseline, so alerts already stored at start-up do not pop up.
+ */
+export function alertsToNotify(
+  recent: readonly SecurityAlert[],
+  lastSeenId: number | null,
+): { notify: SecurityAlert[]; lastSeenId: number } {
+  const maxId = recent.reduce<number | null>((m, a) => (m == null || a.id > m ? a.id : m), null);
+  // An empty first list is still a baseline (0): every later alert is new.
+  if (lastSeenId == null) return { notify: [], lastSeenId: maxId ?? 0 };
+  const next = maxId == null ? lastSeenId : Math.max(maxId, lastSeenId);
+  const notify = recent
+    .filter((a) => a.id > lastSeenId && a.status === "open")
+    .sort((a, b) => b.id - a.id);
+  return { notify, lastSeenId: next };
+}

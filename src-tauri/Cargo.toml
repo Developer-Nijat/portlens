@@ -31,5 +31,11 @@ tracing-subscriber.workspace = true
 tracing-appender.workspace = true
 parking_lot.workspace = true
 
+[features]
+default = ["tray"]
+# Notification-area icon (show window, open Security Center, quit). Build without it with
+# `--no-default-features`; nothing else depends on it.
+tray = ["tauri/tray-icon"]
+
 [lints]
 workspace = true

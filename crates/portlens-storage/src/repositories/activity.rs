@@ -430,6 +430,59 @@ fn devices(
     Ok(())
 }
 
+fn firewall_changes(
+    conn: &Connection,
+    q: &TimelineQuery,
+    out: &mut Vec<TimelineEntry>,
+) -> StorageResult<()> {
+    if !q.wants(TimelineKind::FirewallChange) {
+        return Ok(());
+    }
+    let mut sql = String::from(
+        "SELECT id, operation, rule_name, outcome, message, created_at
+           FROM firewall_actions WHERE 1 = 1",
+    );
+    let mut args = Vec::new();
+    conditions(
+        q,
+        "created_at",
+        &["rule_name", "message", "operation"],
+        &mut sql,
+        &mut args,
+    );
+    sql.push_str(" ORDER BY created_at DESC, id DESC LIMIT ?");
+    args.push(Value::Integer(i64::from(q.limit)));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(args), |r| {
+        let operation: String = r.get(1)?;
+        let rule: String = r.get(2)?;
+        let outcome: String = r.get(3)?;
+        let message: String = r.get(4)?;
+        // Failed or declined changes are worth noticing; verified ones are informational.
+        let severity = match outcome.as_str() {
+            "verified" => "informational",
+            "declined" => "low",
+            _ => "medium",
+        };
+        Ok(TimelineEntry {
+            id: format!("fa:{}", r.get::<_, i64>(0)?),
+            kind: TimelineKind::FirewallChange,
+            occurred_at_ms: r.get(5)?,
+            approximate: false,
+            pid: None,
+            process_name: None,
+            executable_path: None,
+            detail: format!("{operation} {rule}: {outcome}. {message}"),
+            source: "firewall".into(),
+            severity: Some(severity.into()),
+        })
+    })?;
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(())
+}
+
 /// Newest-first timeline page.
 pub fn timeline(conn: &Connection, q: &TimelineQuery) -> StorageResult<Vec<TimelineEntry>> {
     let mut out = Vec::new();
@@ -439,6 +492,7 @@ pub fn timeline(conn: &Connection, q: &TimelineQuery) -> StorageResult<Vec<Timel
     alerts(conn, q, &mut out)?;
     startup(conn, q, &mut out)?;
     devices(conn, q, &mut out)?;
+    firewall_changes(conn, q, &mut out)?;
     out.sort_by(|a, b| {
         b.occurred_at_ms
             .cmp(&a.occurred_at_ms)
@@ -767,5 +821,36 @@ mod tests {
             .with_conn(|c| Ok(c.query_row("SELECT COUNT(*) FROM connections", [], |r| r.get(0))?))
             .unwrap();
         assert_eq!(open, 1);
+    }
+
+    #[test]
+    fn firewall_changes_appear_with_outcome() {
+        use crate::repositories::firewall as fw;
+        use portlens_core::firewall::{ActionOutcome, FirewallOperation};
+        let db = Database::open_in_memory().unwrap();
+        db.with_conn(|c| {
+            fw::record_action(
+                c,
+                FirewallOperation::Create,
+                "PortLens - Block TCP port 8080 inbound [x]",
+                ActionOutcome::Declined,
+                "Administrator approval was declined",
+                7_000,
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        let t = db.with_conn(|c| timeline(c, &q(100))).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!(t[0].kind, TimelineKind::FirewallChange);
+        assert_eq!(t[0].occurred_at_ms, 7_000);
+        assert_eq!(t[0].severity.as_deref(), Some("low"));
+        assert!(
+            t[0].detail
+                .starts_with("create PortLens - Block TCP port 8080")
+        );
+        let mut only = q(100);
+        only.kinds = vec![TimelineKind::DeviceUsed];
+        assert!(db.with_conn(|c| timeline(c, &only)).unwrap().is_empty());
     }
 }

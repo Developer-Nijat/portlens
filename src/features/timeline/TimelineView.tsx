@@ -1,9 +1,10 @@
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "../../components/shared/Badge";
 import { Card } from "../../components/shared/Card";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
+import { type ExportColumn, exportTable, isoTime } from "../../lib/exportTable";
 import { formatClock, formatTimestamp } from "../../lib/format";
 import { useTimelineStore } from "../../stores/timelineStore";
 import type { EventSources } from "../../types/generated/EventSources";
@@ -137,6 +138,18 @@ function SourcesCard({ sources }: { sources: EventSources | null }) {
   );
 }
 
+const EXPORT_COLUMNS: readonly ExportColumn<TimelineEntry>[] = [
+  { header: "Time (UTC)", value: (e) => isoTime(e.occurredAtMs) },
+  { header: "Approximate time", value: (e) => e.approximate },
+  { header: "Event", value: (e) => KIND_META[e.kind].label },
+  { header: "Severity", value: (e) => e.severity },
+  { header: "PID", value: (e) => e.pid },
+  { header: "Process", value: (e) => e.processName },
+  { header: "Executable", value: (e) => e.executablePath },
+  { header: "Detail", value: (e) => e.detail },
+  { header: "Source", value: (e) => e.source },
+];
+
 export function TimelineView() {
   const filters = useTimelineStore((s) => s.filters);
   const entries = useTimelineStore((s) => s.entries);
@@ -179,15 +192,27 @@ export function TimelineView() {
           title="Activity"
           subtitle={`${entries.length} events${hasMore ? " loaded" : ""}, newest first`}
           actions={
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() => void useTimelineStore.getState().load()}
-              disabled={loading}
-            >
-              <RefreshCw size={14} aria-hidden />
-              Refresh
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={entries.length === 0}
+                title="Write the loaded events to a CSV file in your Downloads folder"
+                onClick={() => void exportTable("timeline", EXPORT_COLUMNS, entries)}
+              >
+                <Download size={14} aria-hidden />
+                Export CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => void useTimelineStore.getState().load()}
+                disabled={loading}
+              >
+                <RefreshCw size={14} aria-hidden />
+                Refresh
+              </button>
+            </>
           }
         >
           <div className="timeline__toolbar">

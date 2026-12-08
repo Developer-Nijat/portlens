@@ -291,7 +291,7 @@ fn registry(inv: &mut RawStartupInventory) {
     }
 }
 
-fn known_folder(id: &GUID) -> Option<String> {
+pub(crate) fn known_folder(id: &GUID) -> Option<String> {
     // SAFETY: valid folder id; the returned buffer is freed with CoTaskMemFree.
     unsafe {
         let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;

@@ -12,6 +12,8 @@ export interface Focus {
 interface UiState {
   activeView: ViewId;
   focus: Focus | null;
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
   navigate: (view: ViewId) => void;
   /** Navigates and asks the target view to select `key`. */
   focusOn: (view: ViewId, key: string) => void;
@@ -22,6 +24,8 @@ interface UiState {
 export const useUiStore = create<UiState>((set, get) => ({
   activeView: DEFAULT_VIEW,
   focus: null,
+  paletteOpen: false,
+  setPaletteOpen: (open) => set({ paletteOpen: open }),
   navigate: (view) => set({ activeView: view, focus: null }),
   focusOn: (view, key) => set({ activeView: view, focus: { view, key } }),
   takeFocus: (view) => {

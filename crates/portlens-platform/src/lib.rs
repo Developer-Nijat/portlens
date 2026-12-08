@@ -100,6 +100,19 @@ pub fn firewall_provider() -> Arc<dyn portlens_core::ports::FirewallProvider> {
     }
 }
 
+/// The signed-in user's Downloads folder (`FOLDERID_Downloads`), if Windows reports one.
+pub fn downloads_folder() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        windows::startup::known_folder(&::windows::Win32::UI::Shell::FOLDERID_Downloads)
+            .map(std::path::PathBuf::from)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// File name of the elevated firewall helper, expected next to the app executable.
 pub const FIREWALL_HELPER_EXE: &str = "portlens-fw-helper.exe";
 

@@ -237,9 +237,12 @@ pub fn start(app: AppHandle, state: Arc<AppState>) -> SchedulerHandle {
                 if previous.as_ref() == Some(&snap.devices) {
                     return;
                 }
+                let cutoff =
+                    now_unix_ms() - i64::from(state.settings.read().retention_days) * DAY_MS;
                 if let Ok(db) = &state.db
-                    && let Err(e) = db
-                        .with_conn(|c| repositories::privacy::record_device_usage(c, &snap.devices))
+                    && let Err(e) = db.with_conn(|c| {
+                        repositories::privacy::record_device_usage(c, &snap.devices, cutoff)
+                    })
                 {
                     tracing::warn!(target: "privacy", error = %e, "device usage not saved");
                 }
@@ -365,6 +368,9 @@ pub(crate) fn persist_startup(
     }
 }
 const DAY_MS: i64 = 86_400_000;
+/// How long a connection whose process is not listed yet is held (see `resolve_deferred`).
+const DEFERRED_WAIT_MS: i64 = 30_000;
+const DEFERRED_MAX: usize = 2_000;
 const SECURITY_INTERVAL_SECS: u64 = 5;
 const FIREWALL_INTERVAL_SECS: u64 = 60;
 /// Executables hashed per security tick for observations waiting on a signature.
@@ -382,7 +388,7 @@ fn observe_network(state: &AppState, r: &portlens_engines::network::NetworkRefre
         .flat_map(|s| s.processes.iter())
         .filter_map(|p| Some((p.pid, (p.created_at_ms, p.executable_path.as_deref()?))))
         .collect();
-    let obs: Vec<Observation> = r
+    let obs: Vec<ConnObservation> = r
         .opened
         .iter()
         .filter(|c| matches!(c.protocol, Protocol::Tcp | Protocol::Tcp6) && c.pid != 0)
@@ -399,7 +405,7 @@ fn observe_network(state: &AppState, r: &portlens_engines::network::NetworkRefre
                 (c.process_created_at_ms.is_none() || *created == c.process_created_at_ms)
                     .then(|| (*path).to_string())
             });
-            Some(Observation::Connection(ConnObservation {
+            Some(ConnObservation {
                 kind,
                 fingerprint: c.fingerprint.clone(),
                 protocol: c.protocol,
@@ -413,15 +419,67 @@ fn observe_network(state: &AppState, r: &portlens_engines::network::NetworkRefre
                 executable_path,
                 process_created_at_ms: c.process_created_at_ms,
                 observed_at_ms: now,
-            }))
+            })
         })
         .collect();
-    state.security.observe(obs);
+    // The network table is read more often than the process list, so a brand-new process
+    // can own a connection before the process worker has seen it. Without its creation
+    // time and path the rules cannot judge it; hold it until the process is listed.
+    let (ready, waiting): (Vec<_>, Vec<_>) = obs
+        .into_iter()
+        .partition(|o| o.process_created_at_ms.is_some() || o.executable_path.is_some());
+    if !waiting.is_empty() {
+        let mut d = state.deferred_observations.lock();
+        d.extend(waiting);
+        // Bounded: a flood of unresolvable connections must not grow memory.
+        let excess = d.len().saturating_sub(DEFERRED_MAX);
+        d.drain(..excess);
+    }
+    state
+        .security
+        .observe(ready.into_iter().map(Observation::Connection));
+}
+
+/// Fills in the owner of held observations from the latest process list. An observation
+/// is released unresolved after [`DEFERRED_WAIT_MS`] so it is still evaluated.
+fn resolve_deferred(state: &AppState, now: i64) {
+    let held = std::mem::take(&mut *state.deferred_observations.lock());
+    if held.is_empty() {
+        return;
+    }
+    let procs = state.processes.latest();
+    let mut keep = Vec::new();
+    let mut ready = Vec::new();
+    for mut o in held {
+        // The process must have been created before its connection was seen; otherwise
+        // the PID was reused and the listed process is not the owner.
+        let owner = procs
+            .iter()
+            .flat_map(|s| s.processes.iter())
+            .find(|p| p.pid == o.pid && p.created_at_ms.is_some_and(|t| t <= o.observed_at_ms));
+        match owner {
+            Some(p) => {
+                o.process_created_at_ms = p.created_at_ms;
+                o.executable_path = p.executable_path.clone();
+                if o.process_name.is_none() {
+                    o.process_name = Some(p.name.clone());
+                }
+                ready.push(o);
+            }
+            None if now - o.observed_at_ms >= DEFERRED_WAIT_MS => ready.push(o),
+            None => keep.push(o),
+        }
+    }
+    state.deferred_observations.lock().extend(keep);
+    state
+        .security
+        .observe(ready.into_iter().map(Observation::Connection));
 }
 
 /// Evaluates queued observations, hashing executables the rules wait for, and stores the
 /// findings as alerts.
 fn run_security(app: &AppHandle, state: &AppState, now: i64) {
+    resolve_deferred(state, now);
     if state.security.pending() == 0 {
         return;
     }
@@ -462,7 +520,7 @@ fn run_security(app: &AppHandle, state: &AppState, now: i64) {
 
 /// Deletes history older than the configured retention, in small batches so the
 /// monitoring workers are never blocked for long.
-fn run_retention(state: &AppState, now: i64) {
+pub(crate) fn run_retention(state: &AppState, now: i64) {
     let Ok(db) = &state.db else { return };
     let days = state.settings.read().retention_days;
     let cutoff = now - i64::from(days) * DAY_MS;

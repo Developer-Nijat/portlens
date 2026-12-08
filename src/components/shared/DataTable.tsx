@@ -1,5 +1,8 @@
-import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Download, Search } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+
+import { type CellValue, type ExportColumn, exportTable } from "../../lib/exportTable";
+import type { ExportKind } from "../../types/generated/ExportKind";
 
 export interface Column<T> {
   id: string;
@@ -11,6 +14,8 @@ export interface Column<T> {
   align?: "left" | "right";
   mono?: boolean;
   width?: number | string;
+  /** CSV value. Defaults to `sortValue`; columns with neither are not exported. */
+  exportValue?: (row: T) => CellValue;
 }
 
 export type SortDirection = "asc" | "desc";
@@ -34,6 +39,16 @@ interface DataTableProps<T> {
   selectedKey?: string | null;
   onSelect?: (row: T) => void;
   ariaLabel: string;
+  /** Shows an "Export CSV" button that writes the visible rows (filtered and sorted). */
+  exportKind?: ExportKind;
+}
+
+/** Columns that go into a CSV export, in display order. */
+export function exportColumns<T>(columns: readonly Column<T>[]): ExportColumn<T>[] {
+  return columns.flatMap((c) => {
+    const value = c.exportValue ?? c.sortValue;
+    return value && c.header.trim() !== "" ? [{ header: c.header, value }] : [];
+  });
 }
 
 /** Sorts rows by a column. `null` values always sort last. Stable for equal keys. */
@@ -93,9 +108,11 @@ export function DataTable<T>({
   selectedKey,
   onSelect,
   ariaLabel,
+  exportKind,
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<SortState | null>(initialSort ?? null);
   const [query, setQuery] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const visible = useMemo(
     () => sortRows(filterRows(rows, columns, query), columns, sort),
@@ -111,7 +128,7 @@ export function DataTable<T>({
 
   return (
     <div>
-      {(filterable || toolbar || caption) && (
+      {(filterable || toolbar || caption || exportKind) && (
         <div className="table-toolbar">
           {filterable && (
             <label className="search">
@@ -128,6 +145,22 @@ export function DataTable<T>({
           )}
           {toolbar}
           {caption && <span className="table-toolbar__caption">{caption(visible.length)}</span>}
+          {exportKind && (
+            <button
+              type="button"
+              className="btn btn--sm btn--ghost"
+              disabled={exporting || visible.length === 0}
+              title="Write the visible rows to a CSV file in your Downloads folder"
+              onClick={() => {
+                setExporting(true);
+                void exportTable(exportKind, exportColumns(columns), visible).finally(() =>
+                  setExporting(false),
+                );
+              }}
+            >
+              <Download size={13} aria-hidden /> {exporting ? "Exporting" : "Export CSV"}
+            </button>
+          )}
         </div>
       )}
       <div className="table-wrap">

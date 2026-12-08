@@ -9,6 +9,7 @@ import { formatClock, formatCompactTime, formatTimestamp } from "../../lib/forma
 import { useFirewallStore } from "../../stores/firewallStore";
 import { useNetworkStore } from "../../stores/networkStore";
 import { useUiStore } from "../../stores/uiStore";
+import { isoTime } from "../../lib/exportTable";
 import type { ConnectionInfo } from "../../types/generated/ConnectionInfo";
 import type { NetworkSnapshot } from "../../types/generated/NetworkSnapshot";
 import { ExplainPanel } from "./ExplainPanel";
@@ -74,6 +75,7 @@ const COLUMNS: readonly Column<ConnectionInfo>[] = [
     id: "seen",
     header: "First seen",
     sortValue: (c) => c.firstSeenMs,
+    exportValue: (c) => isoTime(c.firstSeenMs),
     render: (c) => (
       <span title={formatTimestamp(c.firstSeenMs)}>{formatCompactTime(c.firstSeenMs)}</span>
     ),
@@ -264,6 +266,7 @@ export function NetworkView() {
         >
           <DataTable
             ariaLabel="Connections"
+            exportKind="connections"
             columns={COLUMNS}
             rows={rows}
             rowKey={(c) => c.uid}

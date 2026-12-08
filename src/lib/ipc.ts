@@ -4,6 +4,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { UserAttentionType, getCurrentWindow } from "@tauri-apps/api/window";
 
 import type { ActivityBucket } from "../types/generated/ActivityBucket";
 import type { AlertDecision } from "../types/generated/AlertDecision";
@@ -17,6 +18,8 @@ import type { DeviceSnapshot } from "../types/generated/DeviceSnapshot";
 import type { ErrorCode } from "../types/generated/ErrorCode";
 import type { EventSources } from "../types/generated/EventSources";
 import type { ExecutableInfo } from "../types/generated/ExecutableInfo";
+import type { ExportRequest } from "../types/generated/ExportRequest";
+import type { ExportResult } from "../types/generated/ExportResult";
 import type { FirewallActionRecord } from "../types/generated/FirewallActionRecord";
 import type { FirewallChangeResult } from "../types/generated/FirewallChangeResult";
 import type { FirewallSnapshot } from "../types/generated/FirewallSnapshot";
@@ -31,6 +34,7 @@ import type { RulePreview } from "../types/generated/RulePreview";
 import type { SecurityAlert } from "../types/generated/SecurityAlert";
 import type { SecuritySummary } from "../types/generated/SecuritySummary";
 import type { StartupInventory } from "../types/generated/StartupInventory";
+import type { StorageInfo } from "../types/generated/StorageInfo";
 import type { Suppression } from "../types/generated/Suppression";
 import type { SystemInfo } from "../types/generated/SystemInfo";
 import type { SystemMetrics } from "../types/generated/SystemMetrics";
@@ -50,6 +54,7 @@ export const EVENTS = {
   securityUpdated: "portlens://security-updated",
   firewallUpdated: "portlens://firewall-updated",
   settingsChanged: "portlens://settings-changed",
+  navigate: "portlens://navigate",
 } as const;
 
 const KNOWN_CODES: ReadonlySet<string> = new Set<ErrorCode>([
@@ -156,7 +161,23 @@ export const commands = {
   removeFirewallRule: (name: string) =>
     call<FirewallChangeResult>("remove_firewall_rule", { name }),
   listFirewallActions: () => call<FirewallActionRecord[]>("list_firewall_actions"),
+  /** Row counts per table and the last retention run. */
+  getStorageInfo: () => call<StorageInfo>("get_storage_info"),
+  /** Deletes history older than the retention setting now. */
+  runRetentionNow: () => call<StorageInfo>("run_retention_now"),
+  /** Writes rows as CSV to the Downloads folder; the file name is chosen by the backend. */
+  exportCsv: (request: ExportRequest) => call<ExportResult>("export_csv", { request }),
 };
+
+/** Flashes the taskbar button when the window is not in front (new alerts). */
+export async function requestAttention(): Promise<void> {
+  if (!isDesktopRuntime() || document.hasFocus()) return;
+  try {
+    await getCurrentWindow().requestUserAttention(UserAttentionType.Informational);
+  } catch {
+    // Not essential: the in-app notification is still shown.
+  }
+}
 
 async function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
   if (!isDesktopRuntime()) return () => {};
@@ -176,4 +197,6 @@ export const events = {
   onDevicesUpdated: (h: (s: DeviceSnapshot) => void) => on(EVENTS.devicesUpdated, h),
   onSecurityUpdated: (h: (created: number) => void) => on(EVENTS.securityUpdated, h),
   onFirewallUpdated: (h: (n: number) => void) => on(EVENTS.firewallUpdated, h),
+  /** The notification-area menu asks to open a view. */
+  onNavigate: (h: (view: string) => void) => on(EVENTS.navigate, h),
 };

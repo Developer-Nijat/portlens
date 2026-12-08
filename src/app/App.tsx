@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 
+import { CommandPalette } from "../components/layout/CommandPalette";
 import { Sidebar } from "../components/layout/Sidebar";
 import { StatusBar } from "../components/layout/StatusBar";
 import { TopBar } from "../components/layout/TopBar";
+import { Toaster } from "../components/shared/Toaster";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { FirewallDialogs } from "../features/firewall/FirewallDialogs";
 import { FirewallView } from "../features/firewall/FirewallView";
@@ -94,6 +96,11 @@ export function App() {
       .startLive()
       .then((off) => (disposed ? off() : cleanups.push(off)));
     void events
+      .onNavigate((view) => {
+        if (VIEWS.some((v) => v.id === view)) useUiStore.getState().navigate(view as ViewId);
+      })
+      .then((off) => (disposed ? off() : cleanups.push(off)));
+    void events
       .onSettingsChanged((s) => useSettingsStore.getState().applyExternal(s))
       .then((off) => (disposed ? off() : cleanups.push(off)));
     const timer = window.setInterval(
@@ -134,6 +141,8 @@ export function App() {
       </main>
       <StatusBar />
       <FirewallDialogs />
+      <CommandPalette />
+      <Toaster />
     </div>
   );
 }

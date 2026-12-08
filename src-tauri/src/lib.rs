@@ -8,6 +8,8 @@ mod events;
 mod logging;
 mod scheduler;
 mod state;
+#[cfg(feature = "tray")]
+mod tray;
 
 use std::sync::Arc;
 
@@ -30,6 +32,10 @@ pub fn run() {
             let scheduler = scheduler::start(app.handle().clone(), state.clone());
             state.attach_scheduler(scheduler);
             app.manage(state);
+            #[cfg(feature = "tray")]
+            if let Err(e) = tray::create(app.handle()) {
+                tracing::warn!(target: "app", error = %e, "notification area icon unavailable");
+            }
             tracing::info!(target: "app", version = env!("CARGO_PKG_VERSION"), "PortLens started");
             Ok(())
         })
@@ -39,6 +45,9 @@ pub fn run() {
             commands::system::get_system_metrics,
             commands::settings::get_settings,
             commands::settings::update_settings,
+            commands::activity::get_storage_info,
+            commands::activity::run_retention_now,
+            commands::export::export_csv,
             commands::processes::get_process_snapshot,
             commands::processes::get_process_details,
             commands::network::get_network_snapshot,

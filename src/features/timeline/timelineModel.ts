@@ -18,6 +18,7 @@ export const KIND_META: Record<TimelineKind, { label: string; short: string; ton
   startupRemoved: { label: "Startup item removed", short: "Startup-", tone: "neutral" },
   startupModified: { label: "Startup item changed", short: "Startup~", tone: "warning" },
   deviceUsed: { label: "Camera/microphone used", short: "Device", tone: "info" },
+  firewallChange: { label: "Firewall change", short: "Firewall", tone: "primary" },
 };
 
 export const ALL_KINDS = Object.keys(KIND_META) as TimelineKind[];

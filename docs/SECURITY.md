@@ -15,7 +15,8 @@
 
 - Tauri app manifest (`src-tauri/build.rs`) declares every command, which makes commands
   deny-by-default. `capabilities/default.json` grants only:
-  `core:event:allow-listen`, `core:event:allow-unlisten` and the PortLens
+  `core:event:allow-listen`, `core:event:allow-unlisten`,
+  `core:window:allow-request-user-attention` (taskbar flash on new alerts) and the PortLens
   commands listed in [API.md](API.md).
 - No Tauri plugins are enabled (no shell, fs, http, dialog, opener).
 - Command input is validated in Rust: DTOs use `deny_unknown_fields`, settings ranges are
@@ -37,6 +38,16 @@
   never claimed.
 - Alert and decision input is validated in Rust (`deny_unknown_fields`, bounded limit and
   note length, `trustSubject` only together with `dismissed`).
+- **CSV export** (`export_csv`) takes rows, not a path: the folder is the user's Downloads
+  folder (`SHGetKnownFolderPath(FOLDERID_Downloads)`), the name is built from the table kind
+  and the UTC time, and an existing file is never overwritten (`create_new`). Cells are
+  quoted per RFC 4180, cut at 8192 characters, and a cell starting with `=`, `+`, `-`, `@`,
+  tab or carriage return gets a leading apostrophe so a spreadsheet does not run it as a
+  formula (process names and rule names come from other programs).
+- `run_retention_now` only applies the user's own retention setting early; it deletes nothing
+  the hourly run would keep.
+- The notification-area icon only shows the window, opens the Security Center or quits.
+  Closing the window still quits PortLens; it does not keep running hidden.
 - **Firewall changes**: the app never changes the firewall itself. After the user confirms
   a previewed rule, it starts the helper with `ShellExecuteExW` and the `runas` verb, so
   Windows shows its administrator prompt; declining it changes nothing. The helper path is

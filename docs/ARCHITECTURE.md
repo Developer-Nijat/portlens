@@ -62,7 +62,11 @@ Dependency rules:
   (only if the PID still belongs to the same instance); the startup worker queues added and
   changed items. The security worker (every 5 s) evaluates the queue against the signature
   cache, hashes executables that observations wait for (up to 5 per tick, at most 5 minutes
-  of waiting), stores findings and emits `security-updated`. Rule logic and the connection
+  of waiting), stores findings and emits `security-updated`. The network table is read more
+  often than the process list, so a connection of a brand-new process can arrive before its
+  process is listed; such observations are held (at most 2000, up to 30 s) and completed
+  from the next process snapshot, accepting only a process created before the connection
+  was seen. Rule logic and the connection
   explanation are pure functions in `portlens-engines` (`security`, `explain`).
 - **Firewall pipeline**: the firewall worker reads profiles and rules every minute
   (`FirewallEngine::refresh`). A change is `preview` (exact rule kept for 5 minutes) then
@@ -81,7 +85,8 @@ Dependency rules:
 
 ```
 src/app/            App root, navigation model (views, phases, shortcuts)
-src/components/     layout (Sidebar, TopBar, StatusBar) and shared design-system components
+src/components/     layout (Sidebar, TopBar, StatusBar, CommandPalette) and shared components
+                    (DataTable with CSV export, Dialog, Toaster, ...)
 src/features/       one folder per view (dashboard, settings, planned, ...)
 src/lib/            ipc.ts (typed backend access), format.ts, privileges.ts
 src/stores/         Zustand stores for shared state only
@@ -102,5 +107,13 @@ Rule: a value that is not available renders as `-` with a reason, never as `0`.
 
 Version-dependent Windows APIs are selected at runtime with fallbacks (for example
 `GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)` falling back to `SYSTEM_INFO`). Cargo feature
-flags will gate optional subsystems as they arrive. The ETW probe is always built (it only
-checks permissions); consuming ETW events, if added, will sit behind an `etw` feature.
+flags gate optional subsystems:
+
+| Crate      | Feature | Default | Gates                                                                                 |
+| ---------- | ------- | ------- | ------------------------------------------------------------------------------------- |
+| `portlens` | `tray`  | on      | Notification-area icon (`tauri/tray-icon`); `--no-default-features` builds without it |
+
+User-facing switches are settings, not build flags: `notificationsEnabled` (alert
+notifications) and `recordCommandLines` (reserved; this version never reads command lines,
+so it has no effect). The ETW probe is always built (it only checks permissions); consuming
+ETW events, if added, will sit behind an `etw` feature.

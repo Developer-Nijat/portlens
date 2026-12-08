@@ -348,6 +348,7 @@ export function PrivacyView() {
           >
             <DataTable
               ariaLabel="Startup items"
+              exportKind="startup"
               columns={cols}
               rows={rows}
               rowKey={(i) => i.fingerprint}

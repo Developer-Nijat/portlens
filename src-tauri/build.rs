@@ -32,6 +32,9 @@ const COMMANDS: &[&str] = &[
     "set_firewall_rule_enabled",
     "remove_firewall_rule",
     "list_firewall_actions",
+    "get_storage_info",
+    "run_retention_now",
+    "export_csv",
 ];
 
 fn main() {
