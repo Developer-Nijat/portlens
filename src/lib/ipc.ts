@@ -110,6 +110,11 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const commands = {
   getAppStatus: () => call<AppStatus>("get_app_status"),
+  /**
+   * Keeps the damaged database file aside and restarts PortLens with a new database.
+   * Only accepted when `AppStatus.databaseRecoverable` is true; ask the user first.
+   */
+  recoverDatabase: () => call<string>("recover_database"),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   getSystemMetrics: () => call<SystemMetrics>("get_system_metrics"),
   getSettings: () => call<AppSettings>("get_settings"),

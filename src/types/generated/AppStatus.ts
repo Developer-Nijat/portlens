@@ -7,4 +7,9 @@ export type AppStatus = { appVersion: string, startedAtMs: number,
 /**
  * `None` when the database could not be opened; the UI then shows PL-DB-001.
  */
-database: DatabaseStatus | null, privileges: PrivilegeInfo | null, modules: Array<ModuleStatus>, };
+database: DatabaseStatus | null, 
+/**
+ * The database could not be opened because its file is damaged; the user may choose
+ * to keep it aside and start a new database (`recover_database`).
+ */
+databaseRecoverable: boolean, privileges: PrivilegeInfo | null, modules: Array<ModuleStatus>, };

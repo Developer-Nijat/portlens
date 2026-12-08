@@ -39,6 +39,7 @@
     "allow-list-firewall-actions",
     "allow-get-storage-info",
     "allow-run-retention-now",
-    "allow-export-csv"
+    "allow-export-csv",
+    "allow-recover-database"
   ]
 }

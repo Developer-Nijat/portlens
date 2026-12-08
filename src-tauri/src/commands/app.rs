@@ -10,7 +10,7 @@ use portlens_core::security::SecuritySummary;
 use portlens_core::status::{AppStatus, DatabaseStatus, ModuleId, ModuleState, ModuleStatus};
 use portlens_core::system::OsInfo;
 use portlens_storage::repositories;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use super::blocking;
 use crate::state::AppState;
@@ -69,10 +69,35 @@ pub async fn get_app_status(state: State<'_, Arc<AppState>>) -> Result<AppStatus
                 ),
             ),
             database: database.ok(),
+            database_recoverable: state.db.is_err() && state.db_recoverable,
             privileges,
         })
     })
     .await
+}
+
+/// Keeps a damaged database file aside (renamed, never deleted) and restarts PortLens so
+/// it starts with a new, empty database. Only allowed when the open failed because the file
+/// is damaged; the UI asks for confirmation first. Takes no path: the file is the app's own.
+#[tauri::command]
+pub async fn recover_database(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<String, AppError> {
+    if state.db.is_ok() || !state.db_recoverable {
+        return Err(AppError::invalid_input(
+            "The database is not damaged; nothing to recover",
+        ));
+    }
+    let path = state.db_path.clone();
+    let moved = blocking(move || {
+        portlens_storage::database::quarantine(&path, portlens_core::time::now_unix_ms())
+            .map_err(AppError::from)
+    })
+    .await?;
+    tracing::warn!(target: "storage", kept = %moved.display(), "damaged database kept aside; restarting with a new database");
+    app.request_restart();
+    Ok(moved.display().to_string())
 }
 
 /// Privacy engine health: unreadable startup sources are a permission limit (degraded).

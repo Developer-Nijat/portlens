@@ -15,3 +15,5 @@ Thumbs.db
 *.db-shm
 # Tauri-generated schemas (rebuilt on every build)
 src-tauri/gen/
+# firewall helper copied here by scripts/prepare-helper.mjs for installer builds
+src-tauri/binaries/

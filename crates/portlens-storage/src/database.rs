@@ -89,6 +89,41 @@ impl Database {
     }
 }
 
+/// Moves a damaged database file (and its `-wal` / `-shm` companions) aside as
+/// `<stem>.damaged-<now_ms>.db` so that the next open creates a new database. Nothing is
+/// deleted: the moved file stays in the same folder for manual recovery. Returns the new
+/// path of the main file. Fails without changing anything if the main file cannot be moved
+/// (for example while another program holds it open).
+pub fn quarantine(path: &Path, now_ms: i64) -> StorageResult<PathBuf> {
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("portlens");
+    let target = path.with_file_name(format!("{stem}.damaged-{now_ms}.db"));
+    if target.exists() {
+        return Err(StorageError::File(format!(
+            "{} already exists",
+            target.display()
+        )));
+    }
+    std::fs::rename(path, &target)
+        .map_err(|e| StorageError::File(format!("move {}: {e}", path.display())))?;
+    for suffix in ["-wal", "-shm"] {
+        let mut from = path.as_os_str().to_owned();
+        from.push(suffix);
+        let from = PathBuf::from(from);
+        if from.exists() {
+            let mut to = target.as_os_str().to_owned();
+            to.push(suffix);
+            // A leftover WAL does not belong to the new file (SQLite rejects it by its
+            // salt), so a failure here is logged by the caller, not fatal.
+            std::fs::rename(&from, PathBuf::from(to))
+                .map_err(|e| StorageError::File(format!("move {}: {e}", from.display())))?;
+        }
+    }
+    Ok(target)
+}
+
 fn configure(conn: &Connection, file_backed: bool) -> StorageResult<()> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -173,12 +208,51 @@ mod tests {
         )
         .unwrap();
         let before = std::fs::read(&path).unwrap();
-        assert!(Database::open(&path, 1).is_err());
+        let err = Database::open(&path, 1).err().expect("garbage is rejected");
+        assert!(err.is_corruption(), "reported as damage: {err}");
         assert_eq!(
             std::fs::read(&path).unwrap(),
             before,
             "corrupt file left untouched for recovery"
         );
+    }
+
+    #[test]
+    fn quarantine_moves_files_aside_and_allows_a_fresh_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("portlens.db");
+        std::fs::write(
+            &path,
+            b"garbage garbage garbage garbage garbage garbage garbage!",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("portlens.db-wal"), b"wal").unwrap();
+        let moved = quarantine(&path, 77).unwrap();
+        assert_eq!(moved, dir.path().join("portlens.damaged-77.db"));
+        assert!(moved.exists() && !path.exists());
+        assert!(dir.path().join("portlens.damaged-77.db-wal").exists());
+        assert!(!dir.path().join("portlens.db-wal").exists());
+        let (db, report) = Database::open(&path, 78).unwrap();
+        assert_eq!(report.applied.len(), MIGRATIONS.len());
+        assert!(db.status().unwrap().integrity_ok);
+        // Never overwrites an earlier quarantined file.
+        drop(db);
+        std::fs::write(dir.path().join("portlens.damaged-79.db"), b"x").unwrap();
+        assert!(quarantine(&path, 79).is_err());
+        assert!(path.exists());
+    }
+
+    #[test]
+    fn healthy_or_locked_errors_are_not_corruption() {
+        assert!(!StorageError::Pragma("x".into()).is_corruption());
+        assert!(
+            !StorageError::SchemaTooNew {
+                found: 9,
+                supported: 1
+            }
+            .is_corruption()
+        );
+        assert!(StorageError::Integrity("bad page".into()).is_corruption());
     }
 
     #[test]

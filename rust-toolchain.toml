@@ -1,0 +1,6 @@
+# The exact Rust release used locally and in CI (rustup installs it on first use).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["x86_64-pc-windows-msvc"]

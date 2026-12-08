@@ -21,6 +21,52 @@ description and child matching by instance, security model (score arithmetic, or
 trust scope), and the Processes view (limited-access notice,
 filter, details with identity and children, exited selection, pause).
 
+## Phase 10 verification (performed, Windows 11 26H2, 20 logical processors, 16 GB)
+
+1. Unit tests: damaged files are reported as corruption (garbage file), errors that are not
+   damage (newer schema, pragma failure) are not; `quarantine` moves the file and its
+   `-wal` aside, never overwrites an earlier quarantined file, and the next open creates a
+   healthy database.
+2. Database recovery in the running debug app with `PORTLENS_DATA_DIR` pointing to a
+   scratch folder holding 8 KB of random bytes as `portlens.db` (the real database was not
+   touched): Settings showed "Database unavailable (PL-DB-001) ... The database file is
+   damaged" with "Start with a new database"; confirming renamed the file to
+   `portlens.damaged-<ms>.db`, PortLens restarted by itself and showed schema v6, WAL,
+   integrity OK. Calling `recover_database` on the healthy database returned
+   `PL-VAL-001`.
+3. `npm run release` built both installers (2.4 MB `-setup.exe`, 3.3 MB `.msi`). An
+   administrative extract of the MSI (`msiexec /a`, installs nothing) contains
+   `PFilesPortLensportlens.exe` and `portlens-fw-helper.exe`; the generated NSIS script
+   installs `portlens-fw-helper.exe` into `$INSTDIR`, removes it on uninstall, and uses
+   `perMachine` / `RequestExecutionLevel admin`. The installers were not run (that needs
+   administrator approval at the desktop).
+4. Release build profile (Dashboard open, measured after 20 s of start-up scans, then 120 s
+   idle; memory is private bytes):
+
+   | Measure                        | Target (PRD 4.1) | GPU on | `--disable-gpu` (shipped) |
+   | ------------------------------ | ---------------- | ------ | ------------------------- |
+   | Start to rendered Dashboard    | under 3 s        | 1.8 s  | 1.3 s                     |
+   | CPU, portlens.exe              |                  | 0.05 % | 0.04 %                    |
+   | CPU, whole tree incl. WebView2 | under 2 %        | 0.45 % | 0.47 %                    |
+   | Memory, portlens.exe           |                  | 20 MB  | 18-20 MB                  |
+   | Memory, WebView2 GPU process   |                  | 148 MB | 24 MB                     |
+   | Memory, whole tree (7 procs)   | under 150 MB     | 318 MB | 190-210 MB                |
+
+   The backend is far below the targets; the whole tree is not, because the WebView2
+   runtime itself (browser, renderer, utility processes) takes about 170 MB. The JS heap was
+   14 MB with 768 DOM nodes. Turning off WebView2 GPU acceleration in
+   `tauri.conf.json` (`additionalBrowserArgs`, keeping Tauri's default
+   `--disable-features`) removed about 100 MB with no measurable idle CPU cost; the
+   Dashboard (charts included) renders correctly with it, and the browser process command
+   line was checked to contain `--disable-gpu` without any environment override.
+
+5. `npm audit`: 0 vulnerabilities. `cargo audit` (0.23.0, 441 crates): no
+   vulnerabilities; one warning, RUSTSEC-2026-0543 (chrono unmaintained), which is only an
+   optional dependency of `serde_with` in `Cargo.lock` and is not compiled
+   (`cargo tree -i chrono --target all` prints nothing).
+6. Not performed: Windows 10 run (no machine), installing and uninstalling the installers,
+   code signing (no certificate), the CI workflows on GitHub (not pushed yet).
+
 ## Phase 9 manual verification (performed)
 
 1. Unit tests: CSV cells (quoting, formula neutralization, length cap), whole file (BOM,
@@ -166,4 +212,5 @@ which only sees the PortLens page.
 - Phase 2 (later): elevated run comparison of access-denied counts.
 - Phase 8: approve the administrator prompt to create, disable, enable and remove a rule
   end to end on a test port, and confirm the read-back.
-- Phase 10: Windows 10 VM run, performance profile, database recovery tests.
+- Phase 10: Windows 10 VM run; install, upgrade and uninstall with the real installers;
+  first CI run on GitHub.

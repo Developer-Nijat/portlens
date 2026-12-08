@@ -2,7 +2,9 @@ import { CircleCheck, Eraser, RotateCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Card } from "../../components/shared/Card";
+import { Dialog } from "../../components/shared/Dialog";
 import { ErrorPanel, StatePanel } from "../../components/shared/StatePanel";
+import { commands, toAppError } from "../../lib/ipc";
 import { formatBytes, formatTimestamp } from "../../lib/format";
 import { describePrivileges } from "../../lib/privileges";
 import {
@@ -13,6 +15,7 @@ import {
 } from "../../stores/settingsStore";
 import { useStorageStore } from "../../stores/storageStore";
 import { useSystemStore } from "../../stores/systemStore";
+import type { AppError } from "../../types/generated/AppError";
 import type { AppSettings } from "../../types/generated/AppSettings";
 
 interface NumberFieldProps {
@@ -67,6 +70,70 @@ const TABLE_LABELS: Record<string, string> = {
   firewall_actions: "Firewall change log",
   app_settings: "Settings",
 };
+
+/** Shown only when the database file is damaged: keep it aside and start a new one. */
+function DatabaseRecovery() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AppError | null>(null);
+  const cancel = () => {
+    setOpen(false);
+    setError(null);
+  };
+  const recover = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // PortLens restarts right after the file is moved; this view goes away with it.
+      await commands.recoverDatabase();
+    } catch (e) {
+      setError(toAppError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <div style={{ marginTop: 12 }}>
+        <button type="button" className="btn" onClick={() => setOpen(true)}>
+          Start with a new database
+        </button>
+      </div>
+      {open && (
+        <Dialog
+          title="Start with a new database?"
+          onCancel={cancel}
+          busy={busy}
+          actions={
+            <>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={cancel}
+                disabled={busy}
+                data-autofocus
+              >
+                Cancel
+              </button>
+              <button type="button" className="btn btn--primary" onClick={recover} disabled={busy}>
+                {busy ? "Restarting..." : "Keep the damaged file and restart"}
+              </button>
+            </>
+          }
+        >
+          <p>
+            The database file is damaged, so PortLens cannot read its history or settings. PortLens
+            will rename the file to <span className="mono">portlens.damaged-&lt;time&gt;.db</span>{" "}
+            in the same folder (nothing is deleted) and restart with a new, empty database.
+          </p>
+          <p>
+            History, alerts, trusted items and settings from the damaged file will not be shown.
+          </p>
+          {error && <ErrorPanel error={error} />}
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 function RetentionCard() {
   const info = useStorageStore((s) => s.info);
@@ -294,8 +361,11 @@ export function SettingsView() {
           {appStatus.status === "error" && <ErrorPanel error={appStatus.error} />}
           {status && !status.database && (
             <StatePanel variant="error" title="Database unavailable" code="PL-DB-001">
-              Monitoring still works, but history and settings cannot be saved. See the log file for
-              the reason.
+              Monitoring still works, but history and settings cannot be saved.{" "}
+              {status.databaseRecoverable
+                ? "The database file is damaged."
+                : "See the log file for the reason."}
+              {status.databaseRecoverable && <DatabaseRecovery />}
             </StatePanel>
           )}
           {status?.database && (

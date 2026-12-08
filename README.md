@@ -8,9 +8,9 @@ PortLens is **not** an antivirus, EDR or packet sniffer. It uses no kernel drive
 packet interception or TLS decryption, never blocks anything automatically and sends no data
 off the machine.
 
-> Status: **Phase 9 of 10** (foundation, process, network, executable intelligence, activity timeline, privacy monitor, security engine, firewall manager and integration: command palette, CSV export, notifications, tray, retention panel). See [docs/ROADMAP.md](docs/ROADMAP.md) for the
-> implementation checklist. Modules not built yet are shown in the app as "planned", with no
-> sample data.
+> Status: **Phase 10 of 10**, version 0.1.0 (all modules built; installers, CI, database
+> recovery and user documentation added). Not yet verified on Windows 10 and not
+> code-signed. See [docs/ROADMAP.md](docs/ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Stack
 
@@ -37,7 +37,7 @@ off the machine.
 npm install                 # exact, pinned versions (see .npmrc save-exact)
 npm run tauri dev           # run the desktop app with hot reload
 npm run build:dev           # debug executable: target\debug\portlens.exe
-npm run tauri build         # release build + NSIS/MSI installers
+npm run release             # release build + NSIS/MSI installers (with the firewall helper)
 
 npm run verify              # everything below, as CI would run it
 npm run format:check        # Prettier
@@ -70,5 +70,12 @@ Set `PORTLENS_LOG=debug` for verbose logs.
 - [Security model](docs/SECURITY.md)
 - [Windows APIs and limitations](docs/WINDOWS_APIS.md)
 - [Testing](docs/TESTING.md)
+- [User guide](docs/USER_GUIDE.md)
+- [Release process and signing](docs/RELEASE.md)
+- [Changelog](CHANGELOG.md)
 - [Roadmap and checklist](docs/ROADMAP.md)
 - [Product requirements (PRD)](docs/PRD.md)
+
+## License
+
+Proprietary, all rights reserved. See [LICENSE](LICENSE).

@@ -105,4 +105,17 @@ API name and Win32/HRESULT code; no command lines, file contents or secrets.
 - npm versions are exact (`save-exact`), `package-lock.json` committed; `npm audit` clean at
   bootstrap.
 - Rust versions pinned with `=` in the workspace; `Cargo.lock` committed.
-- Planned for phase 10: `cargo audit`/`cargo deny`, `npm audit` in CI, code signing.
+- Rust toolchain pinned in `rust-toolchain.toml`; GitHub Actions pinned to commit SHAs.
+- CI runs `npm audit --audit-level=moderate` and `cargo audit` on every push and pull
+  request (`.github/workflows/ci.yml`).
+- Code signing is prepared but not configured (no certificate yet); see
+  [RELEASE.md](RELEASE.md). Unsigned builds show "Unknown publisher" in the elevation
+  prompt of the firewall helper.
+
+## Installation
+
+- The installers are per-machine (`Program Files`). The firewall helper is started
+  elevated after the user's approval; installed in a per-user folder, any program running
+  as that user could replace it and receive the next approval.
+- `recover_database` only renames the app's own database file (no path from the UI) and
+  only when the open failed because the file is damaged.

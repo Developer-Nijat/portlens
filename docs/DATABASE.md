@@ -13,6 +13,18 @@ SQLite, file `%LOCALAPPDATA%\dev.aliyev.portlens\portlens.db`, accessed only thr
 | `busy_timeout` | 5 s        |                                                           |
 | `quick_check`  | must be ok | A corrupt file is reported (PL-DB-001), never overwritten |
 
+## Recovery from a damaged file
+
+If the file fails `quick_check` or SQLite reports `SQLITE_CORRUPT` / `SQLITE_NOTADB`
+(`StorageError::is_corruption`), the app runs without a database and `AppStatus`
+sets `databaseRecoverable`. Settings then offers "Start with a new database": after a
+confirmation, `recover_database` renames `portlens.db` (and its `-wal` / `-shm` files) to
+`portlens.damaged-<ms>.db` in the same folder and restarts; the next start creates a new
+database. Nothing is deleted and nothing happens automatically. A locked file (another
+program holds it), a failed migration or a newer schema (PL-DB-002) is never treated as
+damage. Debug builds accept `PORTLENS_DATA_DIR` to test this on a copy instead of the real
+database; release builds ignore it.
+
 WAL is checkpointed with `wal_checkpoint(TRUNCATE)` on shutdown; SQLite's automatic
 checkpoint (1000 pages) runs in between.
 

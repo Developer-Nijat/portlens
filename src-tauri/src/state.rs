@@ -1,6 +1,6 @@
 //! Process-wide application state shared by commands and background workers.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use parking_lot::{Mutex, RwLock};
@@ -27,6 +27,10 @@ pub struct AppState {
     /// A database failure must not take the whole app down (PRD 4.2): monitoring keeps
     /// working and the UI shows PL-DB-001 with the reason.
     pub db: Result<Arc<Database>, AppError>,
+    pub db_path: PathBuf,
+    /// The database file is damaged (not locked, not a newer schema): the UI may offer to
+    /// keep it aside and start a new one (`recover_database`), never automatically.
+    pub db_recoverable: bool,
     pub system: Arc<SystemEngine>,
     pub processes: Arc<ProcessEngine>,
     /// Last process snapshot error, cleared on the next success.
@@ -73,6 +77,7 @@ impl AppState {
     pub fn initialize(data_dir: &Path, log_guard: Option<WorkerGuard>) -> Self {
         let started_at_ms = now_unix_ms();
         let db_path = data_dir.join(DATABASE_FILE);
+        let mut db_recoverable = false;
         let db = match Database::open(&db_path, started_at_ms) {
             Ok((db, report)) => {
                 tracing::info!(
@@ -86,7 +91,8 @@ impl AppState {
                 Ok(Arc::new(db))
             }
             Err(e) => {
-                tracing::error!(target: "storage", error = %e, "database unavailable");
+                db_recoverable = e.is_corruption();
+                tracing::error!(target: "storage", error = %e, damaged = db_recoverable, "database unavailable");
                 Err(AppError::from(e))
             }
         };
@@ -129,6 +135,8 @@ impl AppState {
         Self {
             started_at_ms,
             db,
+            db_path,
+            db_recoverable,
             system: Arc::new(SystemEngine::new(system_provider)),
             network: Arc::new(NetworkEngine::new(
                 portlens_platform::network_provider(),

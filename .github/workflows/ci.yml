@@ -1,0 +1,56 @@
+# Continuous integration. Actions are pinned to full commit SHAs (tag in the comment).
+# Tests run on Windows because the platform crate calls real Windows APIs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_AUDIT_VERSION: 0.23.0
+
+jobs:
+  verify:
+    name: Verify (format, lint, types, tests)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - run: npm run verify
+      - name: Generated TypeScript bindings are up to date
+        shell: bash
+        run: git diff --exit-code -- src/types/generated
+
+  audit:
+    name: Dependency audit
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.16.0
+      - name: npm audit
+        run: npm audit --audit-level=moderate
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked --version ${{ env.CARGO_AUDIT_VERSION }}
+          cargo audit

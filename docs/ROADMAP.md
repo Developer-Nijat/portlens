@@ -142,6 +142,17 @@ Each phase: inspect the repo and docs, write a short plan, implement only that p
 
 ## Phase 10: Release
 
-- [ ] Windows 10 compatibility run, performance profiling, DB recovery
-- [ ] Installer (NSIS/MSI), code signing preparation, CI, `cargo audit`/`npm audit`
-- [ ] User documentation, release notes, LICENSE
+- [ ] Windows 10 compatibility run (postponed: no Windows 10 machine available yet)
+- [x] Performance profile of the release build against the PRD targets (see TESTING.md);
+      WebView2 GPU acceleration turned off (`--disable-gpu`), which saved about 100 MB
+      with no measurable CPU cost at idle
+- [x] Database recovery: a damaged file is detected (`quick_check`, `SQLITE_CORRUPT`,
+      `SQLITE_NOTADB`), and after confirmation kept aside as `portlens.damaged-<ms>.db`
+      while PortLens restarts with a new database
+- [x] Installers (NSIS `-setup.exe` and MSI), per-machine, with the firewall helper as a
+      sidecar next to `portlens.exe` (`npm run release`)
+- [x] Code signing prepared and documented (RELEASE.md); no certificate configured
+- [x] CI (GitHub Actions on Windows): verify, bindings check, `npm audit`, `cargo audit`;
+      release workflow builds the installers as artifacts; actions pinned to commit SHAs,
+      Rust pinned in `rust-toolchain.toml`
+- [x] User guide, release process, changelog, LICENSE

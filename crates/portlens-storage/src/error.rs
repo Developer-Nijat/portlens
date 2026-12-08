@@ -20,6 +20,24 @@ pub enum StorageError {
     Pragma(String),
     #[error("stored value is invalid: {0}")]
     InvalidValue(String),
+    #[error("database file operation failed: {0}")]
+    File(String),
+}
+
+impl StorageError {
+    /// True when the database file itself is damaged or is not a SQLite database. Only
+    /// then is "keep the damaged file aside and start a new database" offered; a locked
+    /// file, a failed migration or a newer schema is never treated as damage.
+    pub fn is_corruption(&self) -> bool {
+        match self {
+            Self::Integrity(_) => true,
+            Self::Sqlite(rusqlite::Error::SqliteFailure(e, _)) => matches!(
+                e.code,
+                rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase
+            ),
+            _ => false,
+        }
+    }
 }
 
 impl From<StorageError> for AppError {

@@ -74,7 +74,8 @@ Dependency rules:
   which starts `portlens-fw-helper.exe` elevated and waits for its exit code, then reads
   the rule back and returns a verified or unverified result. The helper is its own crate
   (`crates/portlens-fw-helper`) depending only on core and platform; `npm run build:dev`
-  builds it next to the app. Installer packaging of the helper is phase 10.
+  builds it next to the app; `npm run release` bundles it as a sidecar so the installers
+  put it next to `portlens.exe` (see [RELEASE.md](RELEASE.md)).
 - **Engines are the single source of truth**: UI requests read the engine's latest sample
   instead of sampling again, keeping CPU deltas on a regular interval (PRD FR-01).
 - **Failure isolation**: if the database cannot be opened, `AppState.db` holds the error,

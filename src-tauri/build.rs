@@ -35,6 +35,7 @@ const COMMANDS: &[&str] = &[
     "get_storage_info",
     "run_retention_now",
     "export_csv",
+    "recover_database",
 ];
 
 fn main() {

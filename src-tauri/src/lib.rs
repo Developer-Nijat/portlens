@@ -17,6 +17,16 @@ use tauri::{Manager, RunEvent};
 
 use crate::state::AppState;
 
+/// The per-user data folder. Debug builds accept `PORTLENS_DATA_DIR` so that tests (for
+/// example database recovery) never touch the real database; release builds ignore it.
+fn data_dir(app: &tauri::App) -> tauri::Result<std::path::PathBuf> {
+    #[cfg(debug_assertions)]
+    if let Some(dir) = std::env::var_os("PORTLENS_DATA_DIR").filter(|d| !d.is_empty()) {
+        return Ok(std::path::PathBuf::from(dir));
+    }
+    app.path().app_local_data_dir()
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -27,7 +37,7 @@ pub fn run() {
                     None
                 }
             };
-            let data_dir = app.path().app_local_data_dir()?;
+            let data_dir = data_dir(app)?;
             let state = Arc::new(AppState::initialize(&data_dir, log_guard));
             let scheduler = scheduler::start(app.handle().clone(), state.clone());
             state.attach_scheduler(scheduler);
@@ -41,6 +51,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app::get_app_status,
+            commands::app::recover_database,
             commands::system::get_system_info,
             commands::system::get_system_metrics,
             commands::settings::get_settings,

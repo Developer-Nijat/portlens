@@ -70,6 +70,9 @@ pub struct AppStatus {
     pub started_at_ms: i64,
     /// `None` when the database could not be opened; the UI then shows PL-DB-001.
     pub database: Option<DatabaseStatus>,
+    /// The database could not be opened because its file is damaged; the user may choose
+    /// to keep it aside and start a new database (`recover_database`).
+    pub database_recoverable: bool,
     pub privileges: Option<PrivilegeInfo>,
     pub modules: Vec<ModuleStatus>,
 }

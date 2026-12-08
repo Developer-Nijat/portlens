@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Local-first Windows system, network and privacy monitor",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -24,7 +24,8 @@
     "rust:lint": "cargo clippy --workspace --all-targets -- -D warnings",
     "rust:test": "cargo test --workspace",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run rust:fmt && npm run rust:lint && npm run rust:test",
-    "build:dev": "cargo build -p portlens-fw-helper && tauri build --debug --no-bundle"
+    "build:dev": "cargo build -p portlens-fw-helper && tauri build --debug --no-bundle",
+    "release": "node scripts/prepare-helper.mjs && tauri build --config src-tauri/tauri.release.conf.json"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

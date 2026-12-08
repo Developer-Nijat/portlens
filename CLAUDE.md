@@ -14,6 +14,7 @@ automatically, sends no data off the machine. Progress is tracked per phase in
 npm run verify       # full gate: prettier, eslint, tsc, vitest, cargo fmt, clippy -D warnings, cargo test
 npm run build:dev    # builds portlens-fw-helper, then target\debug\portlens.exe (no installer)
 npm run tauri dev    # app with hot reload
+npm run release      # release build + NSIS/MSI installers, firewall helper bundled as sidecar (docs/RELEASE.md)
 npm run bindings     # regenerate src/types/generated from Rust DTOs (ts-rs); never hand-edit those files
 ```
 
@@ -27,6 +28,10 @@ cargo test -p portlens-engines security::
 
 - `cargo test --workspace` includes tests that call real Windows APIs.
 - `build:dev` fails if `portlens.exe` is running (the file is locked); stop it first.
+- Rust is pinned in `rust-toolchain.toml`; CI (`.github/workflows/`) runs on Windows with
+  actions pinned to commit SHAs.
+- Debug builds read `PORTLENS_DATA_DIR` to use a throwaway data folder instead of the real
+  database (release builds ignore it).
 - In Git Bash, cargo may not be on PATH: `export PATH="$USERPROFILE/.cargo/bin:$PATH"`.
 - To inspect the running UI, launch with
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333"` and use the
