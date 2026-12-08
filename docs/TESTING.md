@@ -36,10 +36,12 @@ filter, details with identity and children, exited selection, pause).
    `PL-VAL-001`.
 3. `npm run release` built both installers (2.4 MB `-setup.exe`, 3.3 MB `.msi`). An
    administrative extract of the MSI (`msiexec /a`, installs nothing) contains
-   `PFilesPortLensportlens.exe` and `portlens-fw-helper.exe`; the generated NSIS script
+   `PFiles\PortLens\portlens.exe` and `portlens-fw-helper.exe`; the generated NSIS script
    installs `portlens-fw-helper.exe` into `$INSTDIR`, removes it on uninstall, and uses
-   `perMachine` / `RequestExecutionLevel admin`. The installers were not run (that needs
-   administrator approval at the desktop).
+   `perMachine` / `RequestExecutionLevel admin`. The owner then installed the
+   `-setup.exe` on Windows 11: `C:\Program Files\PortLens` holds `portlens.exe`,
+   `portlens-fw-helper.exe` and `uninstall.exe`. The MSI, upgrade and uninstall were not
+   run.
 4. Release build profile (Dashboard open, measured after 20 s of start-up scans, then 120 s
    idle; memory is private bytes):
 
@@ -64,8 +66,8 @@ filter, details with identity and children, exited selection, pause).
    vulnerabilities; one warning, RUSTSEC-2026-0543 (chrono unmaintained), which is only an
    optional dependency of `serde_with` in `Cargo.lock` and is not compiled
    (`cargo tree -i chrono --target all` prints nothing).
-6. Not performed: Windows 10 run (no machine), installing and uninstalling the installers,
-   code signing (no certificate), the CI workflows on GitHub (not pushed yet).
+6. Not performed: Windows 10 run (no machine), MSI install, upgrade and uninstall, code
+   signing (no certificate). CI on GitHub: first runs started after the push.
 
 ## Phase 9 manual verification (performed)
 
@@ -212,5 +214,5 @@ which only sees the PortLens page.
 - Phase 2 (later): elevated run comparison of access-denied counts.
 - Phase 8: approve the administrator prompt to create, disable, enable and remove a rule
   end to end on a test port, and confirm the read-back.
-- Phase 10: Windows 10 VM run; install, upgrade and uninstall with the real installers;
-  first CI run on GitHub.
+- Phase 10: Windows 10 VM run; MSI install, upgrade and uninstall with the real installers;
+  first completed CI run on GitHub.
